@@ -74,6 +74,8 @@ jobs:
           node scripts/pack-crx3.mjs \
             --input builds/chrome-extension.zip \
             --output release-assets/ChromeExtension.crx
+          # Unpacked install (developer mode) is the dependable route outside the stores
+          cp builds/chrome-extension.zip release-assets/ChromeExtension.zip
 
           # Firefox (temporary ZIP package while AMO store review is pending)
           npm run clean
