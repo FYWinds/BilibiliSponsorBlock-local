@@ -1,0 +1,95 @@
+{
+  "phasePausedOnBattery": {
+    "message": "Paused on battery power"
+  },
+  "statusPausedGlobally": {
+    "message": "Local detection is off"
+  },
+  "statusLocalModelUnavailable": {
+    "message": "Local model unavailable"
+  },
+  "statusThrottleQuiet": {
+    "message": "Quiet"
+  },
+  "statusThrottleEco": {
+    "message": "Eco"
+  },
+  "statusThrottleCustom": {
+    "message": "Custom"
+  },
+  "statusScanningWithDetails": {
+    "message": "Scanning locally ($1)..."
+  },
+  "statusScanning": {
+    "message": "Scanning locally..."
+  },
+  "statusPausedWhileVideoPausedBuffered": {
+    "message": "Paused while video is paused ($1m buffered)"
+  },
+  "statusPausedWhileVideoPaused": {
+    "message": "Paused while video is paused"
+  },
+  "statusBufferedWithThrottle": {
+    "message": "Buffered $1m ahead ($2) · waiting for playback"
+  },
+  "statusBuffered": {
+    "message": "Buffered $1m ahead · waiting for playback"
+  },
+  "statusPartialSegmentsOne": {
+    "message": "Scanned $1 / $2 · 1 segment"
+  },
+  "statusPartialSegmentsMany": {
+    "message": "Scanned $1 / $2 · $3 segments"
+  },
+  "statusPartialNoSponsors": {
+    "message": "Scanned $1 / $2 · No sponsors yet"
+  },
+  "statusCachedPrefix": {
+    "message": "Cached locally"
+  },
+  "statusFullScanPrefix": {
+    "message": "Full scan complete"
+  },
+  "statusReadySegmentsOne": {
+    "message": "$1 · 1 segment"
+  },
+  "statusReadySegmentsMany": {
+    "message": "$1 · $2 segments"
+  },
+  "statusReadyNoSponsors": {
+    "message": "$1 · No sponsors detected"
+  },
+  "statusProbingAudio": {
+    "message": "Probing audio stream for local scan..."
+  },
+  "statusLiveCaptureActive": {
+    "message": "Live local audio capture active..."
+  },
+  "statusLiveScanning": {
+    "message": "Live scanning ($1%) · $2 segments"
+  },
+  "statusWaitingPlaybackOrStream": {
+    "message": "Waiting for playback or audio stream..."
+  },
+  "statusWaitingAdBreak": {
+    "message": "Waiting for ad break to finish..."
+  },
+  "statusWaitingNextMedia": {
+    "message": "Waiting for next media..."
+  },
+  "statusReadyToScanManual": {
+    "message": "Ready to scan (click Re-scan in popup)"
+  },
+  "statusLoadingModel": {
+    "message": "Loading local ONNX model..."
+  },
+  "statusWaitingAudioStream": {
+    "message": "Waiting for audio stream..."
+  },
+  "statusLocalScanFailed": {
+    "message": "Local scan failed"
+  },
+  "statusModelNotInstalled": {
+    "message": "Model not downloaded. Download it on the options page."
+  }
+}

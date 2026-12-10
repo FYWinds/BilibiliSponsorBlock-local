@@ -1,0 +1,95 @@
+{
+  "phasePausedOnBattery": {
+    "message": "电池供电时已暂停"
+  },
+  "statusPausedGlobally": {
+    "message": "本地识别已关闭"
+  },
+  "statusLocalModelUnavailable": {
+    "message": "本地模型不可用"
+  },
+  "statusThrottleQuiet": {
+    "message": "静音"
+  },
+  "statusThrottleEco": {
+    "message": "节能"
+  },
+  "statusThrottleCustom": {
+    "message": "自定义"
+  },
+  "statusScanningWithDetails": {
+    "message": "正在本地扫描（$1）..."
+  },
+  "statusScanning": {
+    "message": "正在本地扫描..."
+  },
+  "statusPausedWhileVideoPausedBuffered": {
+    "message": "视频已暂停，扫描暂歇（已超前缓冲 $1 分钟）"
+  },
+  "statusPausedWhileVideoPaused": {
+    "message": "视频已暂停，扫描暂歇"
+  },
+  "statusBufferedWithThrottle": {
+    "message": "已超前缓冲 $1 分钟（$2）· 等待播放推进"
+  },
+  "statusBuffered": {
+    "message": "已超前缓冲 $1 分钟 · 等待播放推进"
+  },
+  "statusPartialSegmentsOne": {
+    "message": "已扫描 $1 / $2 · 1 个片段"
+  },
+  "statusPartialSegmentsMany": {
+    "message": "已扫描 $1 / $2 · $3 个片段"
+  },
+  "statusPartialNoSponsors": {
+    "message": "已扫描 $1 / $2 · 暂未发现赞助"
+  },
+  "statusCachedPrefix": {
+    "message": "已读取本地缓存"
+  },
+  "statusFullScanPrefix": {
+    "message": "完整扫描完成"
+  },
+  "statusReadySegmentsOne": {
+    "message": "$1 · 1 个片段"
+  },
+  "statusReadySegmentsMany": {
+    "message": "$1 · $2 个片段"
+  },
+  "statusReadyNoSponsors": {
+    "message": "$1 · 未发现赞助片段"
+  },
+  "statusProbingAudio": {
+    "message": "正在探测音频流以准备本地扫描..."
+  },
+  "statusLiveCaptureActive": {
+    "message": "已启动本地实时音频捕获..."
+  },
+  "statusLiveScanning": {
+    "message": "实时扫描中（$1%）· $2 个片段"
+  },
+  "statusWaitingPlaybackOrStream": {
+    "message": "等待视频播放或音频流加载..."
+  },
+  "statusWaitingAdBreak": {
+    "message": "等待贴片广告结束..."
+  },
+  "statusWaitingNextMedia": {
+    "message": "等待下一个媒体加载..."
+  },
+  "statusReadyToScanManual": {
+    "message": "就绪（可在弹窗中点击「重新扫描」）"
+  },
+  "statusLoadingModel": {
+    "message": "正在加载本地 ONNX 模型..."
+  },
+  "statusWaitingAudioStream": {
+    "message": "等待音频流..."
+  },
+  "statusLocalScanFailed": {
+    "message": "本地扫描失败"
+  },
+  "statusModelNotInstalled": {
+    "message": "模型未下载，请在选项页下载"
+  }
+}

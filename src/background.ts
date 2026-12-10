@@ -24,6 +24,14 @@ const popupPort: Record<string, chrome.runtime.Port> = {};
 // Used only on Firefox, which does not support non persistent background pages.
 const contentScriptRegistrations = {};
 
+declare function importScripts(...urls: string[]): void;
+
+// Local segment detection runs its model in an offscreen document (Chromium 109+ only).
+// Its listeners must be registered during the worker's first synchronous pass.
+if (typeof importScripts === "function" && chrome.offscreen) {
+    importScripts(chrome.runtime.getURL("localdetect/background.js"));
+}
+
 setupBackgroundRequestProxy();
 if (!isStoreBuild()) {
     setupExtensionUpdates();
