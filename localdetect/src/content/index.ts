@@ -716,15 +716,23 @@ function bootstrap(): void {
   let batteryPauseKnown = false;
   let initialBatteryPause: Promise<void> | undefined;
   const isEnabledForCurrentPage = (settings: ExtensionSettings): boolean =>
-    settings.enabled && !batteryPaused;
+    settings.enabled && !batteryPaused && host.gateState() !== "deny";
   const toEffectiveSettings = (settings: ExtensionSettings): ExtensionSettings =>
     isEnabledForCurrentPage(settings) ? settings : { ...settings, enabled: false };
+  /** Stopped by something other than the user's switch; results stay withheld until media is rebound. */
+  const isHeldPhase = (phase: AnalysisPhase): boolean =>
+    phase === "paused_on_battery" || phase === "held_by_host";
 
   const sniffer = new GenericMediaSniffer();
   const backoff = new SpeculativeBackoffController();
-  const host = new BsbBridge((forceRefresh) => void analyzeCurrentMedia({ forceRefresh }));
+  const host = new BsbBridge(
+    (forceRefresh) => void analyzeCurrentMedia({ forceRefresh }),
+    onHostGateChange
+  );
 
   let generation = 0;
+  /** The run that got past the host's gate; -1 before any did. */
+  let gatePassedGeneration = -1;
   let activeAbortController: AbortController | null = null;
   let settingsLoaded = false;
   let currentSettings: ExtensionSettings = DEFAULT_SETTINGS;
@@ -936,10 +944,10 @@ function bootstrap(): void {
   }
 
   function reportDisabled(settings: ExtensionSettings, clearResults = false): void {
-    if (batteryPaused && settings.enabled) {
+    if (settings.enabled && (batteryPaused || host.gateState() === "deny")) {
       reportStatus({
-        phase: "paused_on_battery",
-        message: t("phasePausedOnBattery"),
+        phase: batteryPaused ? "paused_on_battery" : "held_by_host",
+        message: t(batteryPaused ? "phasePausedOnBattery" : "phaseHeldByHost"),
         acquisitionMode: "idle",
         activeBackend: "unknown",
         segments: [],
@@ -952,6 +960,24 @@ function bootstrap(): void {
         message: t("statusPausedGlobally"),
         ...(clearResults ? { segments: [], scannedRanges: [] } : {}),
       });
+    }
+  }
+
+  /** The host changed its verdict, or issued one for another page. */
+  function onHostGateChange(): void {
+    if (!settingsLoaded || !currentSettings.enabled || batteryPaused) return;
+    const state = host.gateState();
+    if (state === "deny") {
+      if (currentPhase === "held_by_host") return;
+      cancelActiveRun();
+      host.setSettings(toEffectiveSettings(currentSettings));
+      reportDisabled(currentSettings);
+    } else if (state === "allow") {
+      if (currentPhase === "held_by_host") void analyzeCurrentMedia({ forceRefresh: false });
+    } else if (gatePassedGeneration === generation && host.isGatePendingFor(currentPageBase)) {
+      // The host is looking the bound page up again: the "allow" this run started on was for
+      // the video before. Start over and wait for the new verdict.
+      void analyzeCurrentMedia({ forceRefresh: false });
     }
   }
 
@@ -3576,8 +3602,8 @@ function bootstrap(): void {
         reportDisabled(settings, true);
         return;
       }
-      const resumingFromBattery = currentPhase === "paused_on_battery";
-      if (!resumingFromBattery) host.setSettings(settings);
+      const resumingFromHold = isHeldPhase(currentPhase);
+      if (!resumingFromHold) host.setSettings(settings);
 
       // After an SPA history transition, wait for the player to actually swap out the previous
       // video's MediaSource/src before reading duration/metadata so departing media never leaks.
@@ -3695,10 +3721,21 @@ function bootstrap(): void {
         duration: dur,
       };
       host.setMedia(mediaEl, mediaKey);
-      if (resumingFromBattery) host.setSettings(settings);
+      if (resumingFromHold) host.setSettings(settings);
       host.setPlaybackMonitor((time) => {
         latestPlaybackTime = time;
       });
+
+      // Nothing below runs before the host allowed this page: no cache read, no audio request.
+      if (host.gateState() !== "allow") {
+        reportStatus({
+          phase: "detecting_media",
+          message: t("statusWaitingHostGate"),
+        });
+        await host.waitUntilAllowed(signal);
+        if (isStale(gen, signal)) return;
+      }
+      gatePassedGeneration = gen;
 
       if (forceRefresh) {
         await sendRuntimeMessage({ type: "CLEAR_VIDEO_CACHE", mediaKey });
@@ -4005,7 +4042,7 @@ function bootstrap(): void {
     currentSettings = next;
     notifyScanControlChange();
     const nextEffectiveEnabled = isEnabledForCurrentPage(next);
-    if (!nextEffectiveEnabled || currentPhase !== "paused_on_battery") {
+    if (!nextEffectiveEnabled || !isHeldPhase(currentPhase)) {
       host.setSettings(toEffectiveSettings(next));
     }
 
@@ -4013,7 +4050,7 @@ function bootstrap(): void {
       cancelActiveRun();
       reportDisabled(next);
     } else if (!prevEffectiveEnabled && (
-      currentPhase === "disabled" || currentPhase === "paused_on_battery" || !currentMediaKey
+      currentPhase === "disabled" || isHeldPhase(currentPhase) || !currentMediaKey
     )) {
       void analyzeCurrentMedia({ forceRefresh: false });
     } else if (
@@ -4214,7 +4251,7 @@ function bootstrap(): void {
       return;
     }
 
-    if (pageChanged || !currentMediaKey || currentPhase === "paused_on_battery") {
+    if (pageChanged || !currentMediaKey || isHeldPhase(currentPhase)) {
       void analyzeCurrentMedia({ forceRefresh: false, afterSpaNavigation: pageChanged });
       return;
     }
@@ -4327,7 +4364,7 @@ function bootstrap(): void {
         setUiLanguage(settings.uiLanguage);
         await loadInitialBatteryPause(settings);
         host.setSettings(toEffectiveSettings(settings));
-        if (batteryPaused) reportDisabled(settings);
+        if (batteryPaused || host.gateState() === "deny") reportDisabled(settings);
       })
       .catch(() => undefined)
       .finally(() => {

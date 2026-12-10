@@ -3752,6 +3752,12 @@
     "enableLocalDetectDescription": {
         "message": "識別贊助廣告、自我推廣、互動提醒、片頭和片尾。贊助廣告沿用分類跳過設定；其餘類別最多手動跳過；覆蓋影片 75% 以上時長的片段不會自動跳過。伺服器已有片段的區間以伺服器為準。已開啟的影片頁面需要重新整理後才生效。"
     },
+    "localDetectSkipIfServerSegments": {
+        "message": "伺服器已有片段時不進行本地識別"
+    },
+    "localDetectSkipIfServerSegmentsDescription": {
+        "message": "等伺服器查詢完成後再決定：影片已有跳過或靜音片段時，不取得音訊也不執行模型。整部影片標籤和精華點不算。伺服器查詢失敗時照常識別。以開啟影片後的首次查詢結果為準，之後提交片段不會中斷已在進行的識別。"
+    },
     "localDetectModel": {
         "message": "模型"
     },

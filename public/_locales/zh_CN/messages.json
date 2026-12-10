@@ -3762,6 +3762,12 @@
     "enableLocalDetectDescription": {
         "message": "识别赞助广告、自我推广、互动提醒、片头和片尾。赞助广告沿用分类跳过设置；其余类别最多手动跳过；覆盖视频 75% 以上时长的片段不会自动跳过。服务器已有片段的区间以服务器为准。已打开的视频页需要刷新后才生效。"
     },
+    "localDetectSkipIfServerSegments": {
+        "message": "服务器已有片段时不进行本地识别"
+    },
+    "localDetectSkipIfServerSegmentsDescription": {
+        "message": "等服务器查询完成后再决定：视频已有跳过或静音片段时，不获取音频也不运行模型。整视频标签和高光点不算。服务器查询失败时照常识别。以打开视频后的首次查询结果为准，之后提交片段不会中断已在进行的识别。"
+    },
     "localDetectModel": {
         "message": "模型"
     },

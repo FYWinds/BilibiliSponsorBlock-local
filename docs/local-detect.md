@@ -41,7 +41,7 @@ flowchart LR
 
 | 约定 | 内容 |
 | --- | --- |
-| 桥 | `globalThis.__BSB_LOCAL_DETECT_BRIDGE__`，同一 isolated world 内共享的 `EventTarget`，页面不可见。识别端发 `result`（完整片段列表）与 `status`；宿主发 `request-state` 与 `reanalyze` |
+| 桥 | `globalThis.__BSB_LOCAL_DETECT_BRIDGE__`，同一 isolated world 内共享的 `EventTarget`，页面不可见。识别端发 `result`（完整片段列表）、`status` 与 `request-gate`；宿主发 `request-state`、`reanalyze` 与 `gate` |
 | 配置 | 识别端直接读 `chrome.storage.sync` 里的 `enableLocalDetect`、`localDetectSponsorThreshold`、`localDetectOtherThreshold`、`localDetectBackend`、`localDetectThrottle`、`localDetectPauseOnBattery`、`localDetectModelBaseUrl` |
 | 模型管理消息 | 选项页发 `{ type: "LD_MODEL_STATUS" \| "LD_MODEL_DOWNLOAD" \| "LD_MODEL_DELETE" }`，返回 `{ ok, state, receivedBytes, totalBytes, version, error? }` |
 
@@ -58,6 +58,22 @@ flowchart LR
 | C2 | `createMediaElementSource` 实时采集 | 最后的回退；每个 `<video>` 只能绑定一次，可能与音量增强类扩展冲突 |
 
 没有 background 取流回退：B 站 CDN 对没有 Referer 的请求返回 403。识别端不调用任何额外的 B 站接口。
+
+## 放行
+
+识别端绑定媒体后，要等宿主对当前页面发出 `allow` 才会读缓存、取音频和运行模型。宿主的结论由 `localDetectSkipIfServerSegments`（默认开启）决定，规则在 [src/localDetect/gate.ts](../src/localDetect/gate.ts)：
+
+| 服务端查询 | 结论 | 识别端 |
+| --- | --- | --- |
+| 尚未返回 | `pending` | 等待，状态为“等待服务器片段查询” |
+| 有跳过或静音片段 | `deny` | 不识别，状态为 `held_by_host` |
+| 200 / 404 且没有这类片段 | `allow` | 开始识别 |
+| 请求失败 | `allow` | 开始识别；之后的查询成功时按其结果重新决定 |
+
+- 整视频标签和高光点不算片段。
+- 第一次得到服务端答复后，结论在这个视频上不再改变：提交片段后的重新查询不会中断识别。
+- 选项关闭时宿主对任何页面都发 `allow`。
+- 结论带着页面地址，识别端只接受与当前地址同页的结论；切换视频后旧结论自动失效。
 
 ## 结果归属
 
@@ -95,5 +111,5 @@ flowchart LR
 ## 验证
 
 - `npm run test:localdetect`：识别端的类型检查与单元测试。
-- `npx jest test/localDetectMerge.test.ts test/localDetectBridge.test.ts`：合并规则与结果校验。
+- `npx jest test/localDetectMerge.test.ts test/localDetectBridge.test.ts test/localDetectGate.test.ts`：合并规则、结果校验与放行规则。
 - `npx playwright test e2e/local-detect.real.spec.ts`：真实页面上的端到端流程（下载模型、识别、跳过、微调提交、误判），两套播放引擎各跑一遍。需要能访问 bilibili.com 与模型下载地址。

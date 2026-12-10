@@ -21,6 +21,15 @@ function sendHookMessage(data: Record<string, unknown>): void {
   }));
 }
 
+/** Stands in for the host extension: every page may be analysed. */
+function allowEveryPage(): void {
+  const holder = globalThis as unknown as Record<string, EventTarget | undefined>;
+  const bridge = holder.__BSB_LOCAL_DETECT_BRIDGE__ ??= new EventTarget();
+  bridge.addEventListener("request-gate", () => bridge.dispatchEvent(new CustomEvent("gate", {
+    detail: { pageUrl: window.location.href, verdict: "allow" },
+  })));
+}
+
 afterEach(() => {
   window.dispatchEvent(new Event("beforeunload"));
   vi.restoreAllMocks();
@@ -62,6 +71,7 @@ it("keeps valid audio candidates across SPA and in-place player swaps", async ()
     requestStartedAt: Date.now(),
   });
 
+  allowEveryPage();
   await import("../src/content/index");
   document.dispatchEvent(new Event("DOMContentLoaded"));
   observeStream();

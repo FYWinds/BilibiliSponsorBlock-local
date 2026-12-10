@@ -2,8 +2,10 @@
  * Contract between BSB and the local detector content script (LD). Both run in the same
  * isolated world and share one `EventTarget` on `globalThis`.
  *
- *   LD -> BSB: "result" (CustomEvent<LocalDetectResult>, full list on every update), "status"
- *   BSB -> LD: "request-state" (LD replays its latest result and status), "reanalyze"
+ *   LD -> BSB: "result" (CustomEvent<LocalDetectResult>, full list on every update), "status",
+ *              "request-gate" (BSB replays its gate)
+ *   BSB -> LD: "request-state" (LD replays its latest result and status), "reanalyze",
+ *              "gate" (CustomEvent<LocalDetectGate>, whether LD may analyse a page)
  */
 
 export const LOCAL_DETECT_BRIDGE_KEY = "__BSB_LOCAL_DETECT_BRIDGE__";
@@ -34,7 +36,16 @@ export interface LocalDetectResult {
 }
 
 export type LocalDetectPhase = "idle" | "detecting_media" | "loading_model" | "fetching_audio" | "scanning_local" |
-    "buffered" | "listening_live" | "ready" | "paused_on_battery" | "disabled" | "error";
+    "buffered" | "listening_live" | "ready" | "paused_on_battery" | "held_by_host" | "disabled" | "error";
+
+/** "pending": BSB has not finished looking the video up; LD waits. */
+export type LocalDetectGateVerdict = "pending" | "allow" | "deny";
+
+export interface LocalDetectGate {
+    /** The page the verdict is for; LD ignores it on any other page. */
+    pageUrl: string;
+    verdict: LocalDetectGateVerdict;
+}
 
 export interface LocalDetectStatus {
     mediaKey: string;

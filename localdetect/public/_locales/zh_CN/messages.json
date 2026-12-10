@@ -2,6 +2,9 @@
   "phasePausedOnBattery": {
     "message": "电池供电时已暂停"
   },
+  "phaseHeldByHost": {
+    "message": "服务器已有片段，未进行本地识别"
+  },
   "statusPausedGlobally": {
     "message": "本地识别已关闭"
   },
@@ -76,6 +79,9 @@
   },
   "statusWaitingNextMedia": {
     "message": "等待下一个媒体加载..."
+  },
+  "statusWaitingHostGate": {
+    "message": "等待服务器片段查询..."
   },
   "statusReadyToScanManual": {
     "message": "就绪（可在弹窗中点击「重新扫描」）"

@@ -2,6 +2,9 @@
   "phasePausedOnBattery": {
     "message": "Paused on battery power"
   },
+  "phaseHeldByHost": {
+    "message": "Not analysed: the server already has segments"
+  },
   "statusPausedGlobally": {
     "message": "Local detection is off"
   },
@@ -76,6 +79,9 @@
   },
   "statusWaitingNextMedia": {
     "message": "Waiting for next media..."
+  },
+  "statusWaitingHostGate": {
+    "message": "Waiting for the server lookup..."
   },
   "statusReadyToScanManual": {
     "message": "Ready to scan (click Re-scan in popup)"

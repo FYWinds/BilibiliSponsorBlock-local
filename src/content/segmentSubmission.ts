@@ -51,7 +51,7 @@ import type { PlayerUIReadySnapshot } from "./playerUi";
 import { getSkipNoticeContentContainer } from "./skipNoticeContentContainer";
 import { isSponsorCounted, unmarkSponsorCounted } from "./skipScheduler";
 import { contentState, syncContentStateStore } from "./state";
-import { applyLocalModelSegments, registerLocalModelSource } from "../localDetect/source";
+import { applyLocalModelSegments, noteServerLookup, registerLocalModelSource } from "../localDetect/source";
 import { LOCAL_MODEL_USER_AGENT_TAG } from "../localDetect/types";
 
 const utils = new Utils();
@@ -500,9 +500,11 @@ export async function sponsorsLookup(keepOldSubmissions = true, ignoreServerCach
 
     contentState.lastResponseStatus = segmentResponse?.status;
 
+    let serverSegments: SponsorTime[] = [];
     if (segmentResponse.status === 200) {
         let receivedSegments: SponsorTime[] = segmentResponse.segments?.filter(segment => segment.cid === cid);
         const raw = (segmentResponse.rawSegments ?? segmentResponse.segments ?? []).filter(segment => segment.cid === cid);
+        serverSegments = raw;
 
         if (receivedSegments) {
             const rawById = new Map(raw.map(segment => [segment.UUID, segment]));
@@ -547,6 +549,7 @@ export async function sponsorsLookup(keepOldSubmissions = true, ignoreServerCach
             contentState.sponsorDataFound = receivedSegments.length > 0;
         }
     }
+    noteServerLookup(segmentResponse.status, serverSegments);
     // Server data owns its ranges; model segments only fill what remains (both 200 and 404 end here).
     contentState.sponsorTimes = applyLocalModelSegments(contentState.sponsorTimes ?? []);
     emitSegmentsLoaded("segmentSubmission.sponsorsLookup");

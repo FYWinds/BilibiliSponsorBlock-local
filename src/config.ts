@@ -81,6 +81,8 @@ interface SBConfig {
     localDetectBackend: LocalDetectBackend;
     localDetectThrottle: LocalDetectThrottle;
     localDetectPauseOnBattery: boolean;
+    /** Leave a video to the server when it already has skip or mute segments for it. */
+    localDetectSkipIfServerSegments: boolean;
     /** Empty uses the built-in download location. */
     localDetectModelBaseUrl: string;
     muteSegments: boolean;
@@ -483,6 +485,7 @@ const syncDefaults = {
     localDetectBackend: "auto" as LocalDetectBackend,
     localDetectThrottle: "quiet" as LocalDetectThrottle,
     localDetectPauseOnBattery: true,
+    localDetectSkipIfServerSegments: true,
     localDetectModelBaseUrl: "",
 
     muteSegments: true,

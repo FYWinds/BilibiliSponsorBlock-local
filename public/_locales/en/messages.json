@@ -3761,6 +3761,12 @@
     "enableLocalDetectDescription": {
         "message": "Detects sponsors, self-promotion, interaction reminders, intros and outros. Sponsors follow your category skip option; other categories are at most a manual skip; segments covering over 75% of the video are never skipped automatically. Server segments always win where they exist. Reload video pages that are already open for the change to take effect."
     },
+    "localDetectSkipIfServerSegments": {
+        "message": "Skip local detection when the server has segments"
+    },
+    "localDetectSkipIfServerSegmentsDescription": {
+        "message": "Waits for the server lookup first: when the video already has skip or mute segments, no audio is fetched and the model does not run. Full-video labels and highlights do not count. If the lookup fails, detection runs as usual. The first lookup after the video opens decides; submitting a segment later does not interrupt a running detection."
+    },
     "localDetectModel": {
         "message": "Model"
     },

@@ -11,9 +11,10 @@ import { generateUserID } from "../utils/setup";
 import { getCid, getVideo, getVideoID } from "../utils/video";
 import { getLocalDetectBridge, validateLocalDetectResult } from "./bridge";
 import { dismissedRangesFor, withDismissedRanges } from "./dismissed";
+import { gateVerdict, hasServerRanges, nextServerLookup, samePagePath, ServerLookup } from "./gate";
 import { knownRanges, LocalModelIdentity, mergeLocalModelSegments } from "./merge";
 import { isLocalModelSegment, localModelCategoryOption } from "./policy";
-import type { LocalDetectStatus } from "./types";
+import type { LocalDetectGate, LocalDetectStatus } from "./types";
 
 const utils = new Utils();
 
@@ -26,6 +27,9 @@ let identityCid: string | null = null;
 let identities: LocalModelIdentity[] = [];
 let nextSeq = 1;
 let publishedSignature = "[]";
+let serverLookup: ServerLookup = "pending";
+/** The address when BSB last adopted or confirmed its video: the page `serverLookup` is about. */
+let lookupPageUrl = location.href;
 
 function roundTime(time: number): number {
     return Math.round((time + Number.EPSILON) * 1000) / 1000;
@@ -96,6 +100,28 @@ function requestState(): void {
     if (detachBridge) getLocalDetectBridge().dispatchEvent(new Event("request-state"));
 }
 
+/** Tells the detector whether it may analyse; it starts nothing for a page without an "allow". */
+function emitGate(): void {
+    if (!detachBridge) return;
+    // The site rewrites the address of the page in place; the lookup is still about that page.
+    if (samePagePath(lookupPageUrl, location.href)) lookupPageUrl = location.href;
+    const skipIfServerSegments = Config.config.localDetectSkipIfServerSegments;
+    const detail: LocalDetectGate = {
+        // Without the option nothing depends on the lookup, so the verdict holds for any page.
+        pageUrl: skipIfServerSegments ? lookupPageUrl : location.href,
+        verdict: gateVerdict(skipIfServerSegments, serverLookup),
+    };
+    getLocalDetectBridge().dispatchEvent(new CustomEvent("gate", { detail }));
+}
+
+/** Called when a segment lookup for the current video finished, whatever its outcome. */
+export function noteServerLookup(status: number, serverSegments: readonly SponsorTime[]): void {
+    const next = nextServerLookup(serverLookup, status, hasServerRanges(serverSegments));
+    if (next === serverLookup) return;
+    serverLookup = next;
+    emitGate();
+}
+
 function syncBridge(): void {
     if (!Config.config.enableLocalDetect) {
         detachBridge?.();
@@ -116,11 +142,14 @@ function syncBridge(): void {
     };
     bridge.addEventListener("result", onResult);
     bridge.addEventListener("status", onStatus);
+    bridge.addEventListener("request-gate", emitGate);
     detachBridge = () => {
         bridge.removeEventListener("result", onResult);
         bridge.removeEventListener("status", onStatus);
+        bridge.removeEventListener("request-gate", emitGate);
     };
     requestState();
+    emitGate();
 }
 
 function resetLocalModelSource(): void {
@@ -130,6 +159,9 @@ function resetLocalModelSource(): void {
     identities = [];
     nextSeq = 1;
     publishedSignature = "[]";
+    serverLookup = "pending";
+    lookupPageUrl = location.href;
+    emitGate();
 }
 
 /** "误判": remember the ranges for this cid and drop the segments. */
@@ -178,13 +210,18 @@ export function registerLocalModelSource(publish: (source: string) => void): voi
     app.commands.register("localDetect/dismiss", ({ segments }) => dismissLocalModelSegments(segments));
     app.commands.register("localDetect/draft", ({ segments }) => draftLocalModelSegments(segments));
     app.bus.on(CONTENT_EVENTS.VIDEO_RESET_REQUESTED, () => resetLocalModelSource());
-    app.bus.on(CONTENT_EVENTS.VIDEO_ID_CHANGED, () => requestState());
+    app.bus.on(CONTENT_EVENTS.VIDEO_ID_CHANGED, () => {
+        lookupPageUrl = location.href;
+        emitGate();
+        requestState();
+    });
     // Drafts are part of the covered ranges.
     app.bus.on(CONTENT_EVENTS.SEGMENTS_SUBMITTING_CHANGED, ({ videoID }) => {
         if (videoID === getVideoID()) refresh("submittingChanged");
     });
     app.bus.on(CONTENT_EVENTS.CONFIG_CHANGED, ({ changes }) => {
         if ("enableLocalDetect" in changes) syncBridge();
+        if ("localDetectSkipIfServerSegments" in changes) emitGate();
         if ("enableLocalDetect" in changes || "localDetectCategories" in changes) refresh("config");
     });
     addCleanupListener(() => {

@@ -3,6 +3,7 @@ import { expect, test } from "./fixtures/extension";
 import { readLocalStorage, writeSyncStorage } from "./support/extensionStorage";
 import { openRealBilibiliPage } from "./support/realBilibili";
 import { sponsorBlockApiPattern } from "./support/serverConfig";
+import { routeMockSponsorSegments } from "./support/sponsorBlockApi";
 import { waitForBilibiliContentScript } from "./support/submissionNotice";
 
 // The community database lists one sponsor read at 245.15–293.61 s for this video (2026-12).
@@ -165,3 +166,43 @@ async function playThroughSkip(page: Page, segment: PageSegment): Promise<void> 
         expect(await localModelSegments(sendContentMessage)).toEqual([]);
     });
 }));
+
+test.describe("@real local detection gate", () => {
+    test("leaves a video with server segments alone until the option is turned off", async ({
+        extensionContext,
+        extensionPage,
+        extensionServiceWorker,
+        extensionId,
+        sendContentMessage,
+    }, testInfo) => {
+        testInfo.setTimeout(360_000);
+        const bvid = new URL(realVideoUrl).pathname.split("/")[2];
+        const pageList = await (await extensionContext.request.get(
+            `https://api.bilibili.com/x/player/pagelist?bvid=${bvid}`
+        )).json() as { data: Array<{ cid: number; duration: number }> };
+        const [{ cid, duration }] = pageList.data;
+        await routeMockSponsorSegments(extensionContext, bvid, [{
+            segment: [10, 20], UUID: "1".repeat(64), category: "sponsor", actionType: "skip",
+            cid: String(cid), videoDuration: duration,
+        }]);
+        await enableLocalDetectWithModel(extensionContext, extensionServiceWorker, extensionId);
+        await openRealBilibiliPage(extensionPage, testInfo, realVideoUrl);
+        await waitForBilibiliContentScript(extensionPage, sendContentMessage);
+
+        const phase = async () => (await sendContentMessage<{ status: { phase?: string } | null }>({
+            message: "getLocalDetectStatus",
+        })).status?.phase;
+        await expect.poll(phase, { timeout: 60_000, intervals: [500] }).toBe("held_by_host");
+        // Held is final for the video: nothing may start the detector behind the host's back.
+        const phases = new Set<string | undefined>();
+        for (let second = 0; second < 8; second++) {
+            await extensionPage.waitForTimeout(1000);
+            phases.add(await phase());
+        }
+        expect([...phases]).toEqual(["held_by_host"]);
+        expect(await localModelSegments(sendContentMessage)).toEqual([]);
+
+        await writeSyncStorage(extensionServiceWorker, { localDetectSkipIfServerSegments: false });
+        await waitForDetectedSponsor(sendContentMessage);
+    });
+});

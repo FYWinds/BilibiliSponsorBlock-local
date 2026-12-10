@@ -132,6 +132,7 @@ export type AnalysisPhase =
   | "listening_live"
   | "ready"
   | "paused_on_battery"
+  | "held_by_host"
   | "disabled"
   | "error";
 
