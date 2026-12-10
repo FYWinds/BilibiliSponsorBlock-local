@@ -21,16 +21,20 @@ import { chromeP } from "../src/utils/browserApi";
 const release = {
     channel: "stable",
     version: "0.19.0",
-    releaseUrl: "https://github.com/BilibiliSponsorBlock/plugin/releases/tag/0.19.0",
+    releaseUrl: "https://github.com/FYWinds/BilibiliSponsorBlock-local/releases/tag/0.19.0",
     publishedAt: "2026-12-05T00:00:00Z",
 };
 const githubReleasePayload = {
     tag_name: "v0.19.5",
-    html_url: "https://github.com/BilibiliSponsorBlock/plugin/releases/tag/v0.19.5",
+    html_url: "https://github.com/FYWinds/BilibiliSponsorBlock-local/releases/tag/v0.19.5",
     published_at: "2026-12-07T15:37:00Z",
     draft: false,
     prerelease: false,
 };
+/** The GitHub Releases API payload that parses into `value`. */
+function githubPayloadOf(value: typeof release) {
+    return { tag_name: value.version, html_url: value.releaseUrl, published_at: value.publishedAt, draft: false, prerelease: false };
+}
 const day = 24 * 60 * 60 * 1000;
 let fetchMock: jest.Mock<Promise<Response>, [RequestInfo | URL, RequestInit?]>;
 
@@ -49,7 +53,7 @@ beforeEach(() => {
     Config.config.extensionUpdateFrequency = "daily";
     Config.local.extensionUpdate = { lastCheck: 0, status: "never", release: null };
     Config.configSyncListeners = [];
-    fetchMock = jest.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => jsonResponse(200, release));
+    fetchMock = jest.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => jsonResponse(200, githubPayloadOf(release)));
     globalThis.fetch = fetchMock as unknown as typeof fetch;
 });
 afterEach(() => jest.useRealTimers());
@@ -91,7 +95,7 @@ it("accepts only the contracted version, channel, date and repository release UR
         { channel: "beta" }, { version: "01.19.0" }, { version: "65536" }, { publishedAt: "tomorrow" },
         { releaseUrl: release.releaseUrl + "?download=1" }, { releaseUrl: release.releaseUrl + "#assets" },
         { releaseUrl: release.releaseUrl + "\n" }, { releaseUrl: " " + release.releaseUrl },
-        { version: "1.2\n", releaseUrl: "https://github.com/BilibiliSponsorBlock/plugin/releases/tag/1.2\n" },
+        { version: "1.2\n", releaseUrl: "https://github.com/FYWinds/BilibiliSponsorBlock-local/releases/tag/1.2\n" },
         { releaseUrl: "https://github.com/HSSkyBoy/BiliFlashDrop/releases/tag/0.19.0" },
         { releaseUrl: release.releaseUrl.replace("https://", "http://") },
         { releaseUrl: release.releaseUrl.replace("github.com", "github.com.evil.test") },
@@ -123,13 +127,13 @@ it("deduplicates automatic and manual requests while persisting the attempt befo
     await Promise.resolve();
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(Config.local.extensionUpdate).toMatchObject({ lastCheck: Date.now(), status: "checking" });
-    resolve!(jsonResponse(200, release));
+    resolve!(jsonResponse(200, githubPayloadOf(release)));
     expect(await first).toEqual(await second);
 });
 
 it.each([
     [404, "", "unpublished"], [500, "", "failed"], [200, "{}", "failed"], [200, "not json", "failed"],
-])("preserves validated cache on HTTP %s across endpoints without reporting up to date", async (status, body, expected) => {
+])("preserves validated cache on HTTP %s without reporting up to date", async (status, body, expected) => {
     await checkExtensionUpdate();
     fetchMock.mockImplementation(async () => jsonResponse(status, body));
     const state = await checkExtensionUpdate(true);
@@ -138,27 +142,23 @@ it.each([
     expect(updateStatusMessage(state, "0.19.0")).not.toBe("extensionUpdateCurrent");
     expect(availableExtensionRelease(state, "0.18.0")).toEqual(release);
     await checkExtensionUpdate();
-    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
 });
 
-it("falls back to GitHub Releases API when nkbe.top fails and avoids calling GitHub when nkbe.top succeeds", async () => {
+it("accepts a newer release from the repository's GitHub Releases API", async () => {
     await checkExtensionUpdate();
-    expect(fetchMock.mock.calls.map(call => call[0])).toEqual([EXTENSION_UPDATE_ENDPOINTS[0]]);
-
-    fetchMock
-        .mockRejectedValueOnce(new Error("proxy down"))
-        .mockResolvedValueOnce(jsonResponse(200, githubReleasePayload));
-    const fallbackResult = await checkExtensionUpdate(true);
-    expect(fallbackResult.status).toBe("success");
-    expect(fallbackResult.release?.version).toBe("0.19.5");
-    expect(fetchMock.mock.calls.slice(1).map(call => call[0])).toEqual([...EXTENSION_UPDATE_ENDPOINTS]);
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, githubReleasePayload));
+    const result = await checkExtensionUpdate(true);
+    expect(result.status).toBe("success");
+    expect(result.release?.version).toBe("0.19.5");
+    expect(fetchMock.mock.calls.map(call => call[0])).toEqual([EXTENSION_UPDATE_ENDPOINTS[0], EXTENSION_UPDATE_ENDPOINTS[0]]);
 });
 
 it("retains the newest validated release when a lagging cache returns an older version", async () => {
     await checkExtensionUpdate();
-    fetchMock.mockResolvedValue(jsonResponse(200, {
-        ...release, version: "0.9.0", releaseUrl: "https://github.com/BilibiliSponsorBlock/plugin/releases/tag/0.9.0",
-    }));
+    fetchMock.mockResolvedValue(jsonResponse(200, githubPayloadOf({
+        ...release, version: "0.9.0", releaseUrl: "https://github.com/FYWinds/BilibiliSponsorBlock-local/releases/tag/0.9.0",
+    })));
     const result = await checkExtensionUpdate(true);
     expect(result.status).toBe("success");
     expect(result.release).toEqual(release);
@@ -183,14 +183,14 @@ it("removes old update notices after installing the same or newer version", asyn
     expect(updateStatusMessage(state, "0.19.0")).toBe("extensionUpdateCurrent");
 });
 
-it("requests nkbe.top update endpoint with GET and no-store cache", async () => {
+it("requests the GitHub Releases endpoint with GET and no-store cache", async () => {
     await checkExtensionUpdate();
     expect(fetchMock).toHaveBeenCalledWith(
         EXTENSION_UPDATE_ENDPOINTS[0],
         expect.objectContaining({
             method: "GET",
             cache: "no-store",
-            headers: { Accept: "application/json" },
+            headers: { Accept: "application/vnd.github+json" },
             signal: expect.any(AbortSignal),
         })
     );

@@ -2,10 +2,9 @@ export type UpdateChannel = "stable";
 export type UpdateFrequency = "daily" | "weekly" | "monthly";
 export type UpdateStatus = "never" | "checking" | "success" | "unpublished" | "failed";
 
-export const EXTENSION_RELEASE_REPOSITORY = "BilibiliSponsorBlock/plugin";
+export const EXTENSION_RELEASE_REPOSITORY = "FYWinds/BilibiliSponsorBlock-local";
 export const EXTENSION_RELEASE_TAG_PREFIX = `https://github.com/${EXTENSION_RELEASE_REPOSITORY}/releases/tag/`;
 export const EXTENSION_UPDATE_ENDPOINTS = [
-    "https://nkbe.top/api/bilisponsorblock/update",
     `https://api.github.com/repos/${EXTENSION_RELEASE_REPOSITORY}/releases/latest`,
 ] as const;
 
