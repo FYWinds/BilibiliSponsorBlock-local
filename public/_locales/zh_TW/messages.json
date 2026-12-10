@@ -3740,6 +3740,9 @@
     "localDetectRisk": {
         "message": "在本機用 SponsorSkipperNet 模型分析影片音軌，補充伺服器沒有的片段。SponsorSkipperNet 作者明確建議不要在 Bilibili 上使用（平台風控與帳號風險）。本功能預設關閉，開啟即表示你自行承擔風險；識別結果只儲存在本機，提交仍需你手動確認。"
     },
+    "localDetectCredit": {
+        "message": "模型與識別引擎來自"
+    },
     "localDetectEnableConfirm": {
         "message": "SponsorSkipperNet 作者建議不要在 Bilibili 上使用該模型。開啟後會下載約 35 MB 的模型權重，並在播放時於本機分析音軌。確定開啟？"
     },

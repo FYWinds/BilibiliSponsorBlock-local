@@ -3749,6 +3749,9 @@
     "localDetectRisk": {
         "message": "Analyzes the video's audio on this device with the SponsorSkipperNet model to fill in segments the server does not have. The SponsorSkipperNet author explicitly advises against using it on Bilibili (platform risk controls and account risk). This feature is off by default; turning it on means you accept that risk. Results stay on this device and submitting still needs your manual confirmation."
     },
+    "localDetectCredit": {
+        "message": "Model and detection engine by"
+    },
     "localDetectEnableConfirm": {
         "message": "The SponsorSkipperNet author advises against using this model on Bilibili. Turning this on downloads about 35 MB of model weights and analyzes the audio on this device during playback. Continue?"
     },

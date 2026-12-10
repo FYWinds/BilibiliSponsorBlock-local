@@ -45,6 +45,9 @@
 
 所有跳过与空降片段均来自社区用户的众包标注——你既可以享受“无中断”的流畅观影体验，也可以随时提交自己的标注，为空降指挥部添砖加瓦。
 
+> [!IMPORTANT]
+> 本仓库是 [BilibiliSponsorBlock/plugin](https://github.com/BilibiliSponsorBlock/plugin) 的 fork，增加了实验性的[本地识别](docs/local-detect.md)，其模型与识别引擎来自 [std-microblock/SponsorSkipperNet](https://github.com/std-microblock/SponsorSkipperNet)。它没有上架任何商店，下方商店链接安装的是上游版本。本 fork 的构建请从[本仓库的 Release](https://github.com/FYWinds/BilibiliSponsorBlock-local/releases/latest) 下载 `ChromeExtension.zip`，解压后在 `chrome://extensions` 开启开发者模式并“加载已解压的扩展程序”。
+
 > [!TIP]
 > **立即体验**：安装插件后，可前往[示例视频（BV1bY4y1v7Mb）](https://www.bilibili.com/video/BV1bY4y1v7Mb/)实测精准空降效果。
 
@@ -113,6 +116,8 @@ Safari 版本目前为 ad-hoc 签名、未公证，需按以下步骤启用：
 
 - 感谢 [ajayyy](https://github.com/ajayyy) 创造并开源了 [SponsorBlock](https://github.com/ajayyy/SponsorBlock)。
 - 感谢原项目作者前期的开源开发工作。
+- 本仓库 fork 自 [BilibiliSponsorBlock/plugin](https://github.com/BilibiliSponsorBlock/plugin)，除本地识别外的全部功能都来自该项目及其贡献者。
+- 本地识别的模型权重与识别引擎来自 [std-microblock/SponsorSkipperNet](https://github.com/std-microblock/SponsorSkipperNet)（MIT），移植说明见 [localdetect/README.md](localdetect/README.md)。
 
 > [!NOTE]
 > 本仓库为社区独立维护的分支，与原作者及其已停更项目、域名、频道及任何捐赠渠道均无关联。
