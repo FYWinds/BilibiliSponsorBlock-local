@@ -3709,5 +3709,125 @@
     },
     "webdavClearConfirm": {
         "message": "確定要清除本機儲存的 WebDAV 網址與憑證？（雲端已備份的檔案不會被刪除。）"
+    },
+    "localDetectTag": {
+        "message": "本地識別"
+    },
+    "localDetectRefineSubmit": {
+        "message": "微調並提交"
+    },
+    "localDetectRefineSubmitTooltip": {
+        "message": "複製為待提交片段並開啟提交面板，確認時間與類別後再提交"
+    },
+    "localDetectFalsePositive": {
+        "message": "誤判"
+    },
+    "localDetectFalsePositiveTooltip": {
+        "message": "本影片不再顯示這一區間的本地識別結果"
+    },
+    "localDetectStatusWaiting": {
+        "message": "等待識別器回應"
+    },
+    "rules_rule_SOURCE_LOCAL_MODEL_name": {
+        "message": "本地識別片段限制自動處理"
+    },
+    "rules_rule_SOURCE_LOCAL_MODEL_description": {
+        "message": "本地模型識別出的非贊助類別，以及覆蓋影片 75% 以上時長的片段，最多提示手動跳過。"
+    },
+    "localDetectTitle": {
+        "message": "本地識別（實驗）"
+    },
+    "localDetectRisk": {
+        "message": "在本機用 SponsorSkipperNet 模型分析影片音軌，補充伺服器沒有的片段。SponsorSkipperNet 作者明確建議不要在 Bilibili 上使用（平台風控與帳號風險）。本功能預設關閉，開啟即表示你自行承擔風險；識別結果只儲存在本機，提交仍需你手動確認。"
+    },
+    "localDetectEnableConfirm": {
+        "message": "SponsorSkipperNet 作者建議不要在 Bilibili 上使用該模型。開啟後會下載約 35 MB 的模型權重，並在播放時於本機分析音軌。確定開啟？"
+    },
+    "enableLocalDetect": {
+        "message": "啟用本地識別"
+    },
+    "enableLocalDetectDescription": {
+        "message": "識別贊助廣告、自我推廣、互動提醒、片頭和片尾。贊助廣告沿用分類跳過設定；其餘類別最多手動跳過；覆蓋影片 75% 以上時長的片段不會自動跳過。伺服器已有片段的區間以伺服器為準。已開啟的影片頁面需要重新整理後才生效。"
+    },
+    "localDetectModel": {
+        "message": "模型"
+    },
+    "localDetectModelDownload": {
+        "message": "下載模型"
+    },
+    "localDetectModelDelete": {
+        "message": "刪除模型"
+    },
+    "localDetectModelUnsupported": {
+        "message": "目前瀏覽器不支援"
+    },
+    "localDetectModelMissing": {
+        "message": "未下載"
+    },
+    "localDetectModelDownloading": {
+        "message": "下載中：$1 / $2 MB"
+    },
+    "localDetectModelReady": {
+        "message": "已就緒（$1）"
+    },
+    "localDetectModelError": {
+        "message": "出錯：$1"
+    },
+    "localDetectModelActionFailed": {
+        "message": "模型操作失敗：$1"
+    },
+    "localDetectModelDeleteConfirm": {
+        "message": "刪除本機的模型權重？刪除後需要重新下載才能識別。"
+    },
+    "localDetectCategories": {
+        "message": "本地識別類別"
+    },
+    "localDetectCategoriesDescription": {
+        "message": "只把勾選的類別顯示為片段；每個類別仍遵循分類跳過設定。"
+    },
+    "localDetectSponsorThreshold": {
+        "message": "贊助廣告信心度閾值"
+    },
+    "localDetectOtherThreshold": {
+        "message": "其他類別信心度閾值"
+    },
+    "localDetectThresholdDescription": {
+        "message": "取值 0–1。越高誤判越少，但可能漏檢。預設 0.85 / 0.65。"
+    },
+    "localDetectBackend": {
+        "message": "推論後端"
+    },
+    "localDetectBackendAuto": {
+        "message": "自動（優先 WebGPU）"
+    },
+    "localDetectThrottle": {
+        "message": "算力佔用"
+    },
+    "localDetectThrottleFull": {
+        "message": "全速"
+    },
+    "localDetectThrottleQuiet": {
+        "message": "安靜（預設）"
+    },
+    "localDetectThrottleEco": {
+        "message": "節能"
+    },
+    "localDetectThrottleDescription": {
+        "message": "佔用越低識別越慢，但風扇噪音和耗電更少。"
+    },
+    "localDetectPauseOnBattery": {
+        "message": "使用電池供電時暫停識別"
+    },
+    "localDetectModelBaseUrl": {
+        "message": "模型下載網址"
+    },
+    "localDetectModelBaseUrlPlaceholder": {
+        "message": "留空使用內建網址"
+    },
+    "localDetectModelBaseUrlDescription": {
+        "message": "模型權重從該網址下載。修改後需刪除並重新下載模型。"
+    },
+    "localDetectModelBaseUrlInvalid": {
+        "message": "網址需以 http:// 或 https:// 開頭"
     }
 }

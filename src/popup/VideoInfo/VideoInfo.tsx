@@ -3,12 +3,21 @@ import { MessageInstance } from "antd/es/message/interface";
 import * as React from "react";
 import { RefreshIcon } from "../../components/icon/refresh";
 import Config from "../../config";
-import { Message, RefreshSegmentsResponse } from "../../messageTypes";
-import { SponsorTime } from "../../types";
+import { LocalDetectStatusResponse, Message, RefreshSegmentsResponse } from "../../messageTypes";
+import { SponsorSourceType, SponsorTime } from "../../types";
 import { exportTimes } from "../../utils/exporter";
 import PopupSegment from "./PopupSegment";
 
 const BUTTON_REFRESH_DURATION = 349;
+const LOCAL_DETECT_POLL_INTERVAL = 1000;
+
+function localDetectStatusText(response: LocalDetectStatusResponse | undefined): string | null {
+    if (!response?.enabled) return null;
+    const status = response.status;
+    const detail = status ? status.message || status.error || status.phase : chrome.i18n.getMessage("localDetectStatusWaiting");
+    const progress = status && Number.isFinite(status.progress) ? ` ${Math.round(status.progress)}%` : "";
+    return `${chrome.i18n.getMessage("localDetectTag")}: ${detail}${progress}`;
+}
 
 interface VideoInfoProps {
     messageApi: MessageInstance;
@@ -24,6 +33,7 @@ interface VideoInfoState {
     importInputOpen: boolean;
     downloadedTimes: SponsorTime[];
     currentTime: number;
+    localDetectStatus: string | null;
 }
 
 class VideoInfo extends React.Component<VideoInfoProps, VideoInfoState> {
@@ -37,12 +47,35 @@ class VideoInfo extends React.Component<VideoInfoProps, VideoInfoState> {
 
             downloadedTimes: [],
             currentTime: 0,
+            localDetectStatus: null,
         };
     }
 
     private importTextRef = React.createRef<HTMLTextAreaElement>();
     private stopLoadingTimeout;
     private lastStartLoadingTime = performance.now();
+    private localDetectTimer: ReturnType<typeof setInterval> | null = null;
+
+    componentDidMount() {
+        if (!Config.config.enableLocalDetect) return;
+        void this.pollLocalDetectStatus();
+        this.localDetectTimer = setInterval(() => void this.pollLocalDetectStatus(), LOCAL_DETECT_POLL_INTERVAL);
+    }
+
+    componentWillUnmount() {
+        clearInterval(this.localDetectTimer);
+    }
+
+    private async pollLocalDetectStatus() {
+        const response = await this.props.sendTabMessageAsync({ message: "getLocalDetectStatus" });
+        const localDetectStatus = localDetectStatusText(response as LocalDetectStatusResponse | undefined);
+        if (localDetectStatus !== this.state.localDetectStatus) this.setState(prev => ({ ...prev, localDetectStatus }));
+    }
+
+    /** Model segments are local guesses, not crowd data: never exported. */
+    private exportableTimes(): SponsorTime[] {
+        return this.state.downloadedTimes?.filter(segment => segment.source !== SponsorSourceType.LocalModel) ?? [];
+    }
 
     startLoading() {
         this.setState((prev) => ({...prev, loading: true}));
@@ -88,7 +121,7 @@ class VideoInfo extends React.Component<VideoInfoProps, VideoInfoState> {
     }
 
     private showExport() {
-        return this.state.downloadedTimes?.length > 0;
+        return this.exportableTimes().length > 0;
     }
 
     private toggleImportInput() {
@@ -107,7 +140,7 @@ class VideoInfo extends React.Component<VideoInfoProps, VideoInfoState> {
     }
 
     private exportSegments() {
-        this.props.copyToClipboard(exportTimes(this.state.downloadedTimes));
+        this.props.copyToClipboard(exportTimes(this.exportableTimes()));
         void this.props.messageApi.success(chrome.i18n.getMessage(`CopiedExclamation`));
     }
 
@@ -161,6 +194,7 @@ class VideoInfo extends React.Component<VideoInfoProps, VideoInfoState> {
                     <div className="sbVideoStatusCopy">
                         <p className="u-mZ sbVideoStatusText">{this.computeIndicatorText()}</p>
                         <p className="videoListDisclaimer">{chrome.i18n.getMessage("disclaimer")}</p>
+                        {this.state.localDetectStatus && <p className="sbLocalDetectStatus">{this.state.localDetectStatus}</p>}
                     </div>
                     <Button
                         id="refreshSegmentsButton"

@@ -3718,5 +3718,125 @@
     },
     "webdavClearConfirm": {
         "message": "Clear saved WebDAV server URL and credentials on this device? (Cloud files will not be deleted.)"
+    },
+    "localDetectTag": {
+        "message": "Local detection"
+    },
+    "localDetectRefineSubmit": {
+        "message": "Refine & submit"
+    },
+    "localDetectRefineSubmitTooltip": {
+        "message": "Copy as an unsubmitted segment and open the submission panel to check its times and category"
+    },
+    "localDetectFalsePositive": {
+        "message": "False positive"
+    },
+    "localDetectFalsePositiveTooltip": {
+        "message": "Stop showing local detections for this range on this video"
+    },
+    "localDetectStatusWaiting": {
+        "message": "Waiting for the detector"
+    },
+    "rules_rule_SOURCE_LOCAL_MODEL_name": {
+        "message": "Locally detected segments are limited"
+    },
+    "rules_rule_SOURCE_LOCAL_MODEL_description": {
+        "message": "Non-sponsor categories found by the local model, and segments covering over 75% of the video, are at most offered as a manual skip."
+    },
+    "localDetectTitle": {
+        "message": "Local detection (experimental)"
+    },
+    "localDetectRisk": {
+        "message": "Analyzes the video's audio on this device with the SponsorSkipperNet model to fill in segments the server does not have. The SponsorSkipperNet author explicitly advises against using it on Bilibili (platform risk controls and account risk). This feature is off by default; turning it on means you accept that risk. Results stay on this device and submitting still needs your manual confirmation."
+    },
+    "localDetectEnableConfirm": {
+        "message": "The SponsorSkipperNet author advises against using this model on Bilibili. Turning this on downloads about 35 MB of model weights and analyzes the audio on this device during playback. Continue?"
+    },
+    "enableLocalDetect": {
+        "message": "Enable local detection"
+    },
+    "enableLocalDetectDescription": {
+        "message": "Detects sponsors, self-promotion, interaction reminders, intros and outros. Sponsors follow your category skip option; other categories are at most a manual skip; segments covering over 75% of the video are never skipped automatically. Server segments always win where they exist. Reload video pages that are already open for the change to take effect."
+    },
+    "localDetectModel": {
+        "message": "Model"
+    },
+    "localDetectModelDownload": {
+        "message": "Download model"
+    },
+    "localDetectModelDelete": {
+        "message": "Delete model"
+    },
+    "localDetectModelUnsupported": {
+        "message": "Not supported in this browser"
+    },
+    "localDetectModelMissing": {
+        "message": "Not downloaded"
+    },
+    "localDetectModelDownloading": {
+        "message": "Downloading: $1 / $2 MB"
+    },
+    "localDetectModelReady": {
+        "message": "Ready ($1)"
+    },
+    "localDetectModelError": {
+        "message": "Error: $1"
+    },
+    "localDetectModelActionFailed": {
+        "message": "Model action failed: $1"
+    },
+    "localDetectModelDeleteConfirm": {
+        "message": "Delete the model weights from this device? Detection needs them downloaded again."
+    },
+    "localDetectCategories": {
+        "message": "Local detection categories"
+    },
+    "localDetectCategoriesDescription": {
+        "message": "Only checked categories become segments; each still follows its category skip option."
+    },
+    "localDetectSponsorThreshold": {
+        "message": "Sponsor confidence threshold"
+    },
+    "localDetectOtherThreshold": {
+        "message": "Other categories confidence threshold"
+    },
+    "localDetectThresholdDescription": {
+        "message": "Between 0 and 1. Higher means fewer false positives but more misses. Defaults: 0.85 / 0.65."
+    },
+    "localDetectBackend": {
+        "message": "Inference backend"
+    },
+    "localDetectBackendAuto": {
+        "message": "Automatic (WebGPU first)"
+    },
+    "localDetectThrottle": {
+        "message": "Compute usage"
+    },
+    "localDetectThrottleFull": {
+        "message": "Full speed"
+    },
+    "localDetectThrottleQuiet": {
+        "message": "Quiet (default)"
+    },
+    "localDetectThrottleEco": {
+        "message": "Eco"
+    },
+    "localDetectThrottleDescription": {
+        "message": "Lower usage detects more slowly but with less fan noise and power draw."
+    },
+    "localDetectPauseOnBattery": {
+        "message": "Pause detection on battery power"
+    },
+    "localDetectModelBaseUrl": {
+        "message": "Model download URL"
+    },
+    "localDetectModelBaseUrlPlaceholder": {
+        "message": "Leave empty for the built-in location"
+    },
+    "localDetectModelBaseUrlDescription": {
+        "message": "Model weights are downloaded from this URL. After changing it, delete and download the model again."
+    },
+    "localDetectModelBaseUrlInvalid": {
+        "message": "The URL must start with http:// or https://"
     }
 }

@@ -2,6 +2,7 @@
 // Message and Response Types
 //
 
+import type { LocalDetectStatus } from "./localDetect/types";
 import { BVID, NewVideoID, PortVideo, SegmentUUID, SponsorHideType, SponsorTime, YTID } from "./types";
 
 interface BaseMessage {
@@ -19,6 +20,7 @@ interface DefaultMessage {
     | "submitTimes"
     | "refreshSegments"
     | "getLogs"
+    | "getLocalDetectStatus"
     | "closePopup";
 }
 
@@ -171,7 +173,14 @@ export type MessageResponse =
     | ImportSegmentsResponse
     | RefreshSegmentsResponse
     | PageLogsResponse
+    | LocalDetectStatusResponse
     | PortVideo;
+
+export interface LocalDetectStatusResponse {
+    enabled: boolean;
+    /** Latest detector status; null until it reports. */
+    status: LocalDetectStatus | null;
+}
 
 export interface VoteResponse {
     successType: number;

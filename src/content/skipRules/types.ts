@@ -21,6 +21,8 @@ export interface RuleSegment {
     hidden?: boolean;
     externalSource?: boolean;
     draft?: boolean;
+    /** Never automatic, whatever other policy rules decide (local model categories, full-video guard). */
+    autoCapped?: boolean;
     policyTrace?: readonly RuleTrace[];
 }
 export type CardPhase = 'preview' | 'pending' | 'speeding' | 'speed-paused' | 'muted' | 'completed';

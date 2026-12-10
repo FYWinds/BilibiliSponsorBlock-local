@@ -97,6 +97,11 @@
 	transform: scaleY(1.5);
 }
 
+/* Local model segments: diagonal stripes over the category color */
+.previewbar.sbLocalModel {
+	background-image: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.6) 0 2px, transparent 2px 6px);
+}
+
 /* Preview Bar page hacks */
 
 #sponsorTooltip.sponsorCategoryTooltip {
@@ -1555,6 +1560,7 @@ input::-webkit-inner-spin-button {
     float: none;
     padding: 0;
 }
+.sponsorSkipStackCard .sponsorTimesLocalModelActions { gap: 6px; }
 .sponsorSkipStackCard button.voteButton {
     display: inline-flex;
     height: 22px;

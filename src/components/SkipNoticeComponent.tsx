@@ -26,6 +26,7 @@ import { getCid, getVideo, getVideoID } from "../utils/video";
 import { cancelSpeedUp, clearManuallyCancelled, getActiveSpeedUpInfo, getSpeedUpNoticeEnd, startSpeedUp } from "../content/speedUpManager";
 import { getContentApp } from "../content/app";
 import { CONTENT_EVENTS } from "../content/app/events";
+import { isLocalModelSegment } from "../localDetect/policy";
 
 import { SegmentPlaybackState, initialPlayback, noticePresentation } from "../notices/SkipNoticeModel";
 
@@ -181,6 +182,8 @@ class SkipNoticeComponent extends React.Component<SkipNoticeProps, SkipNoticeSta
     }
 
     private isSmallNotice(): boolean {
+        // A model segment is unreviewed: its refine/dismiss actions stay in view.
+        if (this.segments.some(isLocalModelSegment)) return false;
         return noticePresentation(Config.config.noticeVisibilityMode, !!this.props.advanceSkipNotice, this.state.playback[0]).small;
     }
 
@@ -236,11 +239,15 @@ class SkipNoticeComponent extends React.Component<SkipNoticeProps, SkipNoticeSta
     };
 
     getBottomRow(): JSX.Element[] {
+        const localModelSegments = this.segments.filter(isLocalModelSegment);
+        const onlyLocalModel = localModelSegments.length === this.segments.length;
         return [
             /* Bottom Row */
             <tr id={"sponsorSkipNoticeSecondRow" + this.idSuffix} key={0}>
+                {/* Model segments have nothing on the server to vote on */}
+                {localModelSegments.length > 0 && this.getLocalModelActions(localModelSegments)}
                 {/* Vote Button Container */}
-                {!this.state.thanksForVotingText ? (
+                {onlyLocalModel ? null : !this.state.thanksForVotingText ? (
                     <td
                         id={"sponsorTimesVoteButtonsContainer" + this.idSuffix}
                         className="sponsorTimesVoteButtonsContainer"
@@ -424,6 +431,49 @@ class SkipNoticeComponent extends React.Component<SkipNoticeProps, SkipNoticeSta
                     </tr>
                 ),
         ];
+    }
+
+    /** "微调并提交" clones the model segments as drafts; "误判" hides their ranges on this video for good. */
+    getLocalModelActions(segments: SponsorTime[]): JSX.Element {
+        return (
+            <td id={"sponsorTimesLocalModelContainer" + this.idSuffix} className="sponsorTimesLocalModelActions">
+                <button
+                    type="button"
+                    className="sponsorSkipObject sponsorSkipNoticeButton"
+                    title={chrome.i18n.getMessage("localDetectRefineSubmitTooltip")}
+                    onClick={() => this.draftLocalModelSegments(segments)}
+                >
+                    {chrome.i18n.getMessage("localDetectRefineSubmit")}
+                </button>
+                <button
+                    type="button"
+                    className="sponsorSkipObject sponsorSkipNoticeButton"
+                    title={chrome.i18n.getMessage("localDetectFalsePositiveTooltip")}
+                    onClick={() => this.dismissLocalModelSegments(segments)}
+                >
+                    {chrome.i18n.getMessage("localDetectFalsePositive")}
+                </button>
+            </td>
+        );
+    }
+
+    draftLocalModelSegments(segments: SponsorTime[]): void {
+        void getContentApp().commands.execute("localDetect/draft", { segments });
+        this.closeListener();
+    }
+
+    dismissLocalModelSegments(segments: SponsorTime[]): void {
+        const justSkipped = this.props.ruleCard
+            ? this.props.ruleCard.phase === "completed"
+            : !this.props.advanceSkipNotice && this.state.playback[0] === SegmentPlaybackState.Skipped;
+        if (justSkipped) {
+            this.contentContainer().unskipSponsorTime(segments[0], this.props.unskipTime, false);
+        } else if (!this.props.ruleCard && this.isSpeedUpForCurrentSegment()) {
+            // Rules mode releases the rate itself once the segment is gone.
+            void cancelSpeedUp(true, true);
+        }
+        void getContentApp().commands.execute("localDetect/dismiss", { segments });
+        this.closeListener();
     }
 
     getSkipButton(buttonIndex: number): JSX.Element {

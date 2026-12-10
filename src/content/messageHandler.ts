@@ -14,6 +14,7 @@ import { CONTENT_EVENTS } from "./app/events";
 import { handlePopupInfoRequest } from "./popupManager";
 import { contentState, syncContentStateStore } from "./state";
 import { refreshMinimumDuration } from "./segmentVisibility";
+import { getLocalDetectState } from "../localDetect/source";
 
 const utils = new Utils();
 
@@ -150,6 +151,9 @@ export function handleContentMessage(
             });
             return;
         }
+        case "getLocalDetectStatus":
+            sendResponse(getLocalDetectState());
+            return;
         case "unskip":
             void app.commands.execute("skip/unskip", {
                 segment: contentState.sponsorTimes.find((segment) => segment.UUID === request.UUID),

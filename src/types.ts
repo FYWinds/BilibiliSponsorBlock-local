@@ -68,7 +68,17 @@ export enum SponsorSourceType {
     Local = 1,
     YouTube = 2,
     Danmaku = 3,
+    /** Detected from the audio by the local model; never sent to the server. */
+    LocalModel = 4,
 }
+
+/** Local model facts carried by a `SponsorSourceType.LocalModel` segment. */
+export interface LocalModelSegmentInfo {
+    confidence: number;
+    /** Covers ≥ 75% of the video: never skipped automatically. */
+    fullVideoGuard: boolean;
+}
+
 export interface SponsorTime {
     segment: [number] | [number, number];
     cid: CID;
@@ -81,6 +91,11 @@ export interface SponsorTime {
     hidden?: SponsorHideType;
     source: SponsorSourceType;
     videoDuration?: number;
+
+    /** Only on local model segments. */
+    localModel?: LocalModelSegmentInfo;
+    /** Draft cloned from a local model segment; marks the submission as model assisted. Not sent as segment data. */
+    fromLocalModel?: boolean;
 }
 
 export interface SponsorTimeHashedID {

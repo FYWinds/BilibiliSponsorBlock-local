@@ -41,6 +41,7 @@ import {
     skipBuffer,
 } from "./state";
 import { cancelSpeedUp, clearManuallyCancelled, getSpeedUpOriginalRate, isManuallyCancelled, isNearSpeedUpEnd, isRecentProgrammaticRateChange, isSpeedUpActive, shouldUseSpeedUp, startSpeedUp, tryResumeSpeedUpAt } from "./speedUpManager";
+import { isLocalModelAutoCapped, isLocalModelSegment, localModelSkipOption } from "../localDetect/policy";
 
 const utils = new Utils();
 
@@ -223,13 +224,19 @@ export function registerSkipScheduler(): void {
         isSegmentMarkedNearCurrentTime(currentTime, range)
     );
 
-    app.bus.on(CONTENT_EVENTS.SEGMENTS_LOADED, ({ sponsorTimes, videoID }) => {
+    app.bus.on(CONTENT_EVENTS.SEGMENTS_LOADED, ({ sponsorTimes, videoID, localModelOnly }) => {
         if (isRuleEngineEnabled()) return;
         if (videoID !== getVideoID()) {
             return;
         }
 
         updatePoiSkipButtonForCurrentTime();
+        // Model results update during playback: reschedule, but never jump into a segment the
+        // playhead already sits in (that would undo the user's unskip on every model update).
+        if (localModelOnly) {
+            void startSponsorSchedule();
+            return;
+        }
         if (sponsorTimes.length === 0) {
             return;
         }
@@ -562,7 +569,7 @@ export async function startSponsorSchedule(
                 }
 
                 if (
-                    utils.getCategorySelection(currentSkip.category)?.option === CategorySkipOption.ManualSkip ||
+                    getSkipOption(currentSkip) === CategorySkipOption.ManualSkip ||
                     currentSkip.actionType === ActionType.Mute
                 ) {
                     forcedSkipTime = skipTime[0] + 0.001;
@@ -837,7 +844,7 @@ function getNextSkipIndex(
     includeNonIntersectingSegments: boolean
 ): { array: ScheduledTime[]; index: number; endIndex: number; extraIndexes: number[]; openNotice: boolean } {
     const autoSkipSorter = (segment: ScheduledTime) => {
-        const skipOption = utils.getCategorySelection(segment.category)?.option;
+        const skipOption = getSkipOption(segment);
         if (
             (skipOption === CategorySkipOption.AutoSkip || shouldAutoSkip(segment)) &&
             segment.actionType === ActionType.Skip
@@ -1179,9 +1186,20 @@ function updatePoiSkipButtonForCurrentTime(): void {
     });
 }
 
+/** Category option, with the local model policy applied to model segments. */
+function getSkipOption(segment: SponsorTime): CategorySkipOption | undefined {
+    const option = utils.getCategorySelection(segment.category)?.option;
+    return isLocalModelSegment(segment) ? localModelSkipOption(segment, option, Config.config) : option;
+}
+
 export function shouldAutoSkip(segment: SponsorTime): boolean {
     if (segment.source === SponsorSourceType.Danmaku) {
         return Config.config.enableAutoSkipDanmakuSkip;
+    }
+    // Capped model categories and full-video model segments never skip automatically, not even on music videos.
+    if (isLocalModelSegment(segment) &&
+        (isLocalModelAutoCapped(segment) || getSkipOption(segment) === CategorySkipOption.Disabled)) {
+        return false;
     }
     if (
         Config.config.manualSkipOnFullVideo &&
@@ -1190,7 +1208,7 @@ export function shouldAutoSkip(segment: SponsorTime): boolean {
         return false;
     }
 
-    const categoryOption = utils.getCategorySelection(segment.category)?.option;
+    const categoryOption = getSkipOption(segment);
 
     if (categoryOption === CategorySkipOption.AutoSkip) {
         return true;
@@ -1208,10 +1226,12 @@ export function shouldAutoSkip(segment: SponsorTime): boolean {
 }
 
 export function shouldSkip(segment: SponsorTime): boolean {
+    const skipOption = getSkipOption(segment);
+    if (isLocalModelSegment(segment) && skipOption === CategorySkipOption.Disabled) return false;
     return (
         (segment.actionType !== ActionType.Full &&
             segment.source !== SponsorSourceType.YouTube &&
-            utils.getCategorySelection(segment.category)?.option !== CategorySkipOption.ShowOverlay) ||
+            skipOption !== CategorySkipOption.ShowOverlay) ||
         (Config.config.autoSkipOnMusicVideos &&
             contentState.sponsorTimes?.some((s) => s.category === "music_offtopic") &&
             segment.actionType === ActionType.Skip)

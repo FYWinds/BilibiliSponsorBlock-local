@@ -1209,6 +1209,92 @@
 				</div>
 				</div>
 
+				<div class="section local-detect-section">
+					<h3>__MSG_localDetectTitle__</h3>
+					<div class="small-description local-detect-risk">__MSG_localDetectRisk__</div>
+
+					<div data-type="toggle" data-sync="enableLocalDetect" data-confirm-message="localDetectEnableConfirm">
+						<div class="switch-container">
+							<label class="switch">
+								<input id="enableLocalDetect" type="checkbox" />
+								<span class="slider round"></span>
+							</label>
+							<label class="switch-label" for="enableLocalDetect"> __MSG_enableLocalDetect__</label>
+						</div>
+						<div class="small-description">__MSG_enableLocalDetectDescription__</div>
+					</div>
+
+					<div data-type="local-detect" data-dependent-on="enableLocalDetect" class="local-detect-settings">
+						<div class="local-detect-model">
+							<span class="optionLabel">__MSG_localDetectModel__</span>
+							<span class="local-detect-model-status" aria-live="polite"></span>
+							<progress class="local-detect-model-progress" hidden></progress>
+							<div class="local-detect-model-actions">
+								<button type="button" class="option-button inline local-detect-model-download" hidden>__MSG_localDetectModelDownload__</button>
+								<button type="button" class="option-button danger-button inline local-detect-model-delete" hidden>__MSG_localDetectModelDelete__</button>
+							</div>
+						</div>
+
+						<div class="local-detect-row">
+							<span class="optionLabel">__MSG_localDetectCategories__</span>
+							<div class="local-detect-categories"></div>
+							<div class="small-description">__MSG_localDetectCategoriesDescription__</div>
+						</div>
+
+						<div class="local-detect-row">
+							<label class="number-container">
+								<span class="optionLabel">__MSG_localDetectSponsorThreshold__</span>
+								<input type="number" step="0.01" min="0.01" max="0.99" data-threshold="localDetectSponsorThreshold" />
+							</label>
+							<label class="number-container">
+								<span class="optionLabel">__MSG_localDetectOtherThreshold__</span>
+								<input type="number" step="0.01" min="0.01" max="0.99" data-threshold="localDetectOtherThreshold" />
+							</label>
+							<div class="small-description">__MSG_localDetectThresholdDescription__</div>
+						</div>
+					</div>
+
+					<div data-type="selector" data-sync="localDetectBackend" data-dependent-on="enableLocalDetect">
+						<label class="optionLabel" for="localDetectBackend">__MSG_localDetectBackend__:</label>
+						<select id="localDetectBackend" class="selector-element optionsSelector">
+							<option value="auto">__MSG_localDetectBackendAuto__</option>
+							<option value="webgpu">WebGPU</option>
+							<option value="wasm">WebAssembly</option>
+						</select>
+					</div>
+
+					<div data-type="selector" data-sync="localDetectThrottle" data-dependent-on="enableLocalDetect">
+						<label class="optionLabel" for="localDetectThrottle">__MSG_localDetectThrottle__:</label>
+						<select id="localDetectThrottle" class="selector-element optionsSelector">
+							<option value="full">__MSG_localDetectThrottleFull__</option>
+							<option value="quiet">__MSG_localDetectThrottleQuiet__</option>
+							<option value="eco">__MSG_localDetectThrottleEco__</option>
+						</select>
+						<div class="small-description">__MSG_localDetectThrottleDescription__</div>
+					</div>
+
+					<div data-type="toggle" data-sync="localDetectPauseOnBattery" data-dependent-on="enableLocalDetect">
+						<div class="switch-container">
+							<label class="switch">
+								<input id="localDetectPauseOnBattery" type="checkbox" checked />
+								<span class="slider round"></span>
+							</label>
+							<label class="switch-label" for="localDetectPauseOnBattery"> __MSG_localDetectPauseOnBattery__</label>
+						</div>
+					</div>
+
+					<div data-type="text-change" data-sync="localDetectModelBaseUrl" data-dependent-on="enableLocalDetect">
+						<div class="input-container">
+							<label for="localDetectModelBaseUrl">__MSG_localDetectModelBaseUrl__</label>
+							<input id="localDetectModelBaseUrl" class="option-text-box" type="text"
+								placeholder="__MSG_localDetectModelBaseUrlPlaceholder__" />
+							<button class="text-change-set">__MSG_save__</button>
+							<button class="text-change-reset">__MSG_reset__</button>
+						</div>
+						<div class="small-description">__MSG_localDetectModelBaseUrlDescription__</div>
+					</div>
+				</div>
+
 				<div class="section">
 					<h3>__MSG_cacheManagementTitle__</h3>
 

@@ -51,6 +51,8 @@ import type { PlayerUIReadySnapshot } from "./playerUi";
 import { getSkipNoticeContentContainer } from "./skipNoticeContentContainer";
 import { isSponsorCounted, unmarkSponsorCounted } from "./skipScheduler";
 import { contentState, syncContentStateStore } from "./state";
+import { applyLocalModelSegments, registerLocalModelSource } from "../localDetect/source";
+import { LOCAL_MODEL_USER_AGENT_TAG } from "../localDetect/types";
 
 const utils = new Utils();
 
@@ -202,7 +204,7 @@ function clearSubmittingSegments(source = "segmentSubmission.clearSubmittingSegm
     });
 }
 
-function emitSegmentsLoaded(source: string): void {
+function emitSegmentsLoaded(source: string, localModelOnly = false): void {
     syncContentStateStore(source);
     getContentApp().bus.emit(
         CONTENT_EVENTS.SEGMENTS_LOADED,
@@ -210,6 +212,7 @@ function emitSegmentsLoaded(source: string): void {
             sponsorTimes: contentState.sponsorTimes,
             status: contentState.lastResponseStatus,
             videoID: getVideoID(),
+            localModelOnly,
         },
         { source }
     );
@@ -336,6 +339,7 @@ export function registerSegmentSubmission(): void {
     app.commands.register("port/submitVideo", ({ ytbID }) => submitPortVideo(ytbID));
     app.commands.register("port/voteVideo", ({ UUID, vote }) => portVideoVote(UUID, vote));
     app.commands.register("port/updateSegments", ({ UUID }) => updateSegments(UUID));
+    registerLocalModelSource((source) => emitSegmentsLoaded(source, true));
 
     app.bus.on(CONTENT_EVENTS.PLAYER_UI_READY, ({ snapshot }) => {
         setupCategoryPill();
@@ -343,7 +347,7 @@ export function registerSegmentSubmission(): void {
         void updateVisibilityOfPlayerControlsButton(snapshot);
     });
 
-    app.bus.on(CONTENT_EVENTS.SEGMENTS_LOADED, ({ videoID }) => {
+    app.bus.on(CONTENT_EVENTS.SEGMENTS_LOADED, ({ videoID, localModelOnly }) => {
         if (videoID !== getVideoID()) {
             return;
         }
@@ -352,7 +356,7 @@ export function registerSegmentSubmission(): void {
         void updateVisibilityOfPlayerControlsButton();
         sendInfoUpdatedMessage();
 
-        if (Config.config.isVip) {
+        if (Config.config.isVip && !localModelOnly) {
             void lockedCategoriesLookup();
         }
     });
@@ -543,6 +547,8 @@ export async function sponsorsLookup(keepOldSubmissions = true, ignoreServerCach
             contentState.sponsorDataFound = receivedSegments.length > 0;
         }
     }
+    // Server data owns its ranges; model segments only fill what remains (both 200 and 404 end here).
+    contentState.sponsorTimes = applyLocalModelSegments(contentState.sponsorTimes ?? []);
     emitSegmentsLoaded("segmentSubmission.sponsorsLookup");
     if (segmentResponse.status === 200 && videoID === getVideoID()) {
         void checkCidReplacement(videoID, segmentResponse.rawSegments ?? segmentResponse.segments ?? [],
@@ -931,13 +937,18 @@ export async function sendSubmitMessage(): Promise<boolean> {
         }
     }
 
+    const modelAssisted = contentState.sponsorTimesSubmitting.some((segment) => segment.fromLocalModel);
     const response = await asyncRequestToServer("POST", "/api/skipSegments", {
         videoID: getBvID(),
         cid: getCid(),
         userID: Config.config.userID,
-        segments: contentState.sponsorTimesSubmitting,
+        segments: contentState.sponsorTimesSubmitting.map((segment) => {
+            const payload = { ...segment };
+            delete payload.fromLocalModel;
+            return payload;
+        }),
         videoDuration: getVideo()?.duration,
-        userAgent: `${chrome.runtime.id}/v${chrome.runtime.getManifest().version}`,
+        userAgent: `${chrome.runtime.id}/v${chrome.runtime.getManifest().version}${modelAssisted ? LOCAL_MODEL_USER_AGENT_TAG : ""}`,
     });
 
     if (response.status === 200) {
@@ -954,7 +965,10 @@ export async function sendSubmitMessage(): Promise<boolean> {
             }
         } catch (e) { } // eslint-disable-line no-empty
 
-        contentState.sponsorTimes = (contentState.sponsorTimes || []).concat(newSegments).sort((a, b) => a.segment[0] - b.segment[0]);
+        // The new server segment suppresses the model segment it came from.
+        contentState.sponsorTimes = applyLocalModelSegments(
+            (contentState.sponsorTimes || []).concat(newSegments).sort((a, b) => a.segment[0] - b.segment[0])
+        );
 
         Config.config.sponsorTimesContributed = Config.config.sponsorTimesContributed + newSegments.length;
 

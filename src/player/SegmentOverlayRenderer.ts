@@ -62,6 +62,7 @@ export class SegmentOverlayRenderer {
             const bar = layer.ownerDocument.createElement("li");
             bar.className = "previewbar";
             bar.classList.toggle("selectedSegment", !!segment.selectedSegment);
+            bar.classList.toggle("sbLocalModel", segment.source === SponsorSourceType.LocalModel);
             bar.textContent = segment.showLarger ? "\u00a0\u00a0" : "\u00a0";
             const category = (segment.unsubmitted ? "preview-" : "") + segment.category;
             const style = Config.config.barTypes[category];

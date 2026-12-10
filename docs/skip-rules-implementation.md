@@ -183,7 +183,7 @@ runtime 每次评估先取消上一轮调度。播放中按下一个片段边界
 
 runtime 的播放器精彩点按钮发布缓存只比较目标 ID。只修改 `hideSkipButtonPlayerControls` 且目标不变时，runtime 不重新发布按钮状态。
 
-规则解释来自 `RULES`、`ruleDefinitions` 和 `plan.trace`。用户可以修改现有配置，不能在页面上编写任意规则或为每个矩阵格子定义动作。弹幕来源只保留 runtime 中原有的配置映射，不属于设置页示例模型。
+规则解释来自 `RULES`、`ruleDefinitions` 和 `plan.trace`。用户可以修改现有配置，不能在页面上编写任意规则或为每个矩阵格子定义动作。弹幕来源只保留 runtime 中原有的配置映射，不属于设置页示例模型。本地识别片段在 runtime 中沿用分类选项（本地识别类别未勾选时忽略），并带 `autoCapped` 标记；`SOURCE-LOCAL-MODEL` 排在音乐视频等覆盖规则之后，把非赞助类别和覆盖视频 75% 以上的片段降为手动。
 
 ## 开发与验证
 

@@ -89,7 +89,13 @@ export interface ContentEventMap {
         reason: "popupToggle" | "channelResolved";
     };
     [CONTENT_EVENTS.CONFIG_CHANGED]: { changes: StorageChangesObject };
-    [CONTENT_EVENTS.SEGMENTS_LOADED]: { sponsorTimes: SponsorTime[]; status: number; videoID: NewVideoID | null };
+    [CONTENT_EVENTS.SEGMENTS_LOADED]: {
+        sponsorTimes: SponsorTime[];
+        status: number;
+        videoID: NewVideoID | null;
+        /** Only local model segments changed; server data and the lookup state are unchanged. */
+        localModelOnly?: boolean;
+    };
     [CONTENT_EVENTS.SEGMENTS_SUBMITTING_CHANGED]: {
         sponsorTimesSubmitting: SponsorTime[];
         getFromConfig: boolean;
@@ -204,4 +210,6 @@ export interface ContentCommandMap {
     "port/voteVideo": ContentCommandDefinition<{ UUID: string; vote: number }, void>;
     "port/updateSegments": ContentCommandDefinition<{ UUID: string }, FetchResponse>;
     "config/applyCategoryColors": ContentCommandDefinition<void, void>;
+    "localDetect/draft": ContentCommandDefinition<{ segments: SponsorTime[] }, void>;
+    "localDetect/dismiss": ContentCommandDefinition<{ segments: SponsorTime[] }, void>;
 }

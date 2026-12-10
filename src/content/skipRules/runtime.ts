@@ -15,6 +15,7 @@ import { primaryAction } from './intents';
 import { NoticeClock } from '../../notices/NoticeClock';
 import { policyPreferences, rulePreferences } from './preferences';
 import { emptyRuleState, Policy, RuleCard, RuleEvent, RuleInput, RulePlan, RuleSegment, RuleState } from './types';
+import { isLocalModelAutoCapped, isLocalModelSegment, localModelCategoryOption } from '../../localDetect/policy';
 
 interface RuntimePorts {
     stopLegacy: () => void;
@@ -125,11 +126,15 @@ export class SkipRulesRuntime implements RuleRuntime {
             // Retain existing danmaku compatibility outside the interval rule model.
             if (s.source === SponsorSourceType.Danmaku) option = !Config.config.enableDanmakuSkip ? CategorySkipOption.Disabled :
                 Config.config.enableAutoSkipDanmakuSkip ? CategorySkipOption.AutoSkip : CategorySkipOption.ManualSkip;
+            // Model segments follow their category option; SOURCE-LOCAL-MODEL caps the automatic ones.
+            const localModel = isLocalModelSegment(s);
+            if (localModel) option = localModelCategoryOption(s.category, option, Config.config);
             const policies: Record<number, Policy> = { [-1]: 'ignore', 0: 'mark', 1: 'manual', 2: 'auto' };
             return { id: s.UUID, start: s.segment[0], end: Math.min(s.segment[1], this.video.duration || Infinity),
                 action: s.actionType, category: s.category, policy: policies[option] ?? 'ignore',
                 hidden: s.hidden !== undefined && s.hidden !== SponsorHideType.MinimumDuration,
                 externalSource: s.source === SponsorSourceType.YouTube,
+                autoCapped: localModel && isLocalModelAutoCapped(s),
                 draft: contentState.sponsorTimesSubmitting.some(d => d.UUID === s.UUID) };
         });
         return {

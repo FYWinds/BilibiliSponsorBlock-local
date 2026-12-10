@@ -11,6 +11,7 @@ export interface PolicyContext {
     externalSource: boolean;
     duration?: number;
     draft?: boolean;
+    autoCapped?: boolean;
 }
 
 export function belowMinimumDuration(duration: number, minimum: number): boolean {
@@ -29,6 +30,9 @@ const policyRules = [
         apply: (): Policy => 'ignore' },
     { rule: RULES.source, matches: (c: PolicyContext) => c.hidden || c.externalSource,
         apply: (): Policy => 'ignore' },
+    // After the music override: a capped local model segment stays manual on music videos too.
+    { rule: RULES.localModel, matches: (c: PolicyContext, p: Policy) => !!c.autoCapped && p === 'auto',
+        apply: (): Policy => 'manual' },
 ];
 
 export function resolveSegmentPolicy(context: PolicyContext, settings: PolicySettings): Pick<RuleSegment, 'policy' | 'policyTrace'> {
@@ -51,6 +55,6 @@ export function prepareSegmentPolicies(input: RuleInput): RuleInput {
     return { ...input, segments: input.segments.map(segment => ({ ...segment, ...resolveSegmentPolicy({
         id: segment.id, categoryPolicy: segment.policy, categoryHasFullLabel: full.has(segment.category),
         videoHasMusic: music, action: segment.action, duration: segment.end - segment.start,
-        draft: segment.draft, hidden: !!segment.hidden, externalSource: !!segment.externalSource,
+        draft: segment.draft, hidden: !!segment.hidden, externalSource: !!segment.externalSource, autoCapped: segment.autoCapped,
     }, settings) })) };
 }

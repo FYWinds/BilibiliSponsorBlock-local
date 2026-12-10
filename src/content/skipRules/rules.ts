@@ -3,7 +3,7 @@ import { RuleInput, RuleSegment, Visit } from './types';
 
 /** IDs describe individual decisions; settings change inputs, never rule precedence. */
 export const RULES = {
-    music: 'SOURCE-MUSIC', fullVideo: 'SOURCE-FULL-VIDEO', source: 'SOURCE-EXCLUDED',
+    music: 'SOURCE-MUSIC', fullVideo: 'SOURCE-FULL-VIDEO', source: 'SOURCE-EXCLUDED', localModel: 'SOURCE-LOCAL-MODEL',
     short: 'POLICY-SHORT', muteDisabled: 'POLICY-MUTE-DISABLED',
     invalid: 'POLICY-INVALID', excluded: 'USER-EXCLUDED', editing: 'EDIT-TARGET', draft: 'EDIT-PREVIEW',
     disabled: 'POLICY-DISABLED', cancelled: 'USER-CANCELLED', visitManual: 'VISIT-MANUAL', automatic: 'POLICY-AUTO', manual: 'POLICY-MANUAL',
@@ -22,6 +22,7 @@ export const ruleDefinitions: Record<RuleId, RuleDefinition> = {
     [RULES.music]: { stage: 'eligibility', settings: ['autoSkipOnMusicVideos'] },
     [RULES.fullVideo]: { stage: 'eligibility', settings: ['manualSkipOnFullVideo'] },
     [RULES.source]: { stage: 'eligibility', settings: [] },
+    [RULES.localModel]: { stage: 'eligibility', settings: [] },
     [RULES.short]: { stage: 'eligibility', settings: ['minDuration'] },
     [RULES.muteDisabled]: { stage: 'eligibility', settings: ['muteSegments'] },
     [RULES.invalid]: { stage: 'eligibility', settings: [] },

@@ -1,11 +1,15 @@
 import { getRuleRuntime, isRuleEngineEnabled } from "./skipRules/bridge";
 import Config from "../config";
-import { ActionType, SponsorHideType, SponsorTime } from "../types";
+import { ActionType, CategorySkipOption, SponsorHideType, SponsorTime } from "../types";
+import Utils from "../utils";
+import { isLocalModelAutoCapped, isLocalModelSegment, localModelCategoryOption } from "../localDetect/policy";
 import { getVideo } from "../utils/video";
 import { logDebug } from "../utils/logger";
 import { getContentApp } from "./app";
 import { CONTENT_EVENTS } from "./app/events";
 import { contentState, skipBuffer } from "./state";
+
+const utils = new Utils();
 
 /** 一次快进的上下文：活跃会话与暂停暂存共用（暂停恢复时倍速由 startSpeedUp 重算，故不含 rate）。 */
 interface SpeedUpContext {
@@ -161,6 +165,11 @@ export function shouldUseSpeedUp(segment: SponsorTime, ignoreManualCancel = fals
     if (segment.actionType !== ActionType.Skip) return false;
     if (segment.source === 3) { // SponsorSourceType.Danmaku
         if (!Config.config.enableAutoSkipDanmakuSkip) return false;
+    }
+    // Speeding through is an automatic skip: capped or disabled model segments never get it.
+    if (isLocalModelSegment(segment) && (isLocalModelAutoCapped(segment) || localModelCategoryOption(segment.category,
+        utils.getCategorySelection(segment.category)?.option, Config.config) === CategorySkipOption.Disabled)) {
+        return false;
     }
     // If user manually cancelled this UUID, don't speed up again while still inside segment
     // （ignoreManualCancel 供“段内 seek 恢复倍速”路径使用：先确认可倍速再清除标记）

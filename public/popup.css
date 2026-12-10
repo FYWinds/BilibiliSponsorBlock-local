@@ -383,6 +383,14 @@ select {
 	color: var(--sb-grey-fg-color);
 }
 
+.sbLocalDetectStatus {
+	margin: 3px 0 0;
+	font-size: 11px;
+	line-height: 1.4;
+	color: var(--sb-grey-fg-color);
+	overflow-wrap: anywhere;
+}
+
 #issueReporterTimeButtons:not(:empty) {
 	margin-top: 8px;
 }
@@ -453,6 +461,16 @@ select {
 .summaryLabel {
 	overflow-wrap: break-word;
 	white-space: normal;
+}
+.sbLocalModelTag {
+	display: inline-block;
+	margin-left: 6px;
+	padding: 0 5px;
+	border-radius: 4px;
+	border: 1px dashed var(--sb-border);
+	font-size: 11px;
+	font-weight: 500;
+	color: var(--sb-grey-fg-color);
 }
 
 .sbVoteButtonsContainer {

@@ -1775,6 +1775,58 @@ input:checked + .slider:before {
 	border-bottom: none;
 }
 
+/* Local model detection */
+.local-detect-risk {
+	color: var(--description);
+	margin-bottom: 8px;
+}
+
+.local-detect-settings {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+}
+
+.local-detect-model {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+
+.local-detect-model-status {
+	color: var(--description);
+	font-size: 13px;
+}
+
+.local-detect-model-progress {
+	flex: 1 0 100%;
+	max-width: 320px;
+}
+
+/* `.inline` buttons would otherwise override the hidden attribute. */
+.local-detect-model [hidden] {
+	display: none;
+}
+
+.local-detect-categories {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 16px;
+	margin-top: 6px;
+}
+
+.local-detect-category {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	cursor: pointer;
+}
+
+.local-detect-row > .number-container + .number-container {
+	margin-top: 6px;
+}
+
 .custom-sound-buttons {
 	display: flex;
 	align-items: center;

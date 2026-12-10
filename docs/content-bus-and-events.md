@@ -63,6 +63,8 @@ content 启动入口统一等待 `Config.ready`，页面 hydration 信号的监�
 
 [previewBarManager.ts](../src/content/previewBarManager.ts) 订阅片段变化并刷新进度条。`segmentSubmission` 的订阅方更新提交界面和相关查询。当前播放引擎也订阅这些事件并重新判断。
 
+本地识别来源由 [localDetect/source.ts](../src/localDetect/source.ts) 管理。它只在 `enableLocalDetect` 开启时监听本地识别脚本的桥接事件，把模型片段与服务端、草稿和“误判”区间去重后写入 `contentState.sponsorTimes`，再发布带 `localModelOnly` 的 `segments/loaded`。`sponsorsLookup` 和提交成功路径在发布前同样重算一次。经典调度器收到 `localModelOnly` 时只重排后续片段，不跳入播放位置所在的片段；提示条的“微调并提交”“误判”经 `localDetect/draft`、`localDetect/dismiss` 命令执行。
+
 [messageHandler.ts](../src/content/messageHandler.ts) 将配置同步通知发布为 `config/changed`。频道白名单通过 `channel/whitelistChanged` 发布。经典调度器、经典倍速管理、规则 runtime 和跳过 UI 各自处理相关字段。
 
 ## 两种播放引擎的事件入口

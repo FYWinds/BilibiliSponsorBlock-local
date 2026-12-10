@@ -144,9 +144,10 @@ class PreviewBar {
 
         const name = shortCategoryName(segment.category);
         const unsubmittedPrefix = segment.unsubmitted ? this.getMessage("unsubmitted") : "";
+        const localModelPrefix = segment.source === SponsorSourceType.LocalModel ? this.getMessage("localDetectTag") : "";
         const categoryEl = doc.createElement("span");
         categoryEl.className = "sponsorTooltipCategory";
-        categoryEl.textContent = unsubmittedPrefix ? `${unsubmittedPrefix} ${name}` : name;
+        categoryEl.textContent = [unsubmittedPrefix, localModelPrefix, name].filter(Boolean).join(" ");
         header.append(categoryEl);
 
         const [start, end] = segment.segment;

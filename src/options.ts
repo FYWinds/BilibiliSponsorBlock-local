@@ -51,6 +51,7 @@ import { refreshNoticeAppearance, setupNoticeAppearance } from "./options/notice
 import { mountRulesPage } from "./options/rules/RulesPage";
 import { setupSyncStorageWarning } from "./options/syncStorageWarning";
 import { setupWebDavBackup } from "./options/webdavBackup";
+import { setupLocalDetectOptions } from "./options/localDetect";
 import { omitCloudBackupSecrets } from "./backup/webdav";
 import { PURIFY_CONFIG_KEYS, PurifyConfigKey, RECOMMENDED_PURIFY_CONFIG_KEYS } from "./content/pagePurify";
 
@@ -242,6 +243,15 @@ async function init() {
 
                             break;
                         }
+                        case "localDetectModelBaseUrl": {
+                            const value = textChangeInput.value.trim();
+                            if (value && !/^https?:\/\//i.test(value)) {
+                                alert(chrome.i18n.getMessage("localDetectModelBaseUrlInvalid"));
+                                return;
+                            }
+                            textChangeInput.value = value;
+                            break;
+                        }
                     }
 
                     if (option === "serverAddress") setPrimaryServer(textChangeInput.value);
@@ -405,6 +415,9 @@ async function init() {
                 setupCacheManagement(optionsElements[i] as HTMLElement);
                 break;
             }
+            case "local-detect":
+                setupLocalDetectOptions(optionsElements[i] as HTMLElement);
+                break;
             case "webdav-backup": {
                 setupWebDavBackup(optionsElements[i] as HTMLElement);
                 const syncWarning = optionsElements[i].querySelector<HTMLElement>(".sync-storage-warning");

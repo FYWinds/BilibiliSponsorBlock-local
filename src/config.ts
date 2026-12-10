@@ -35,6 +35,8 @@ import type { SponsorRegexRemoteConfig } from "./config/sponsorRegexOTA";
 import type { LanguageSetting } from "./utils/i18n";
 import { ExtensionUpdateState, UpdateChannel, UpdateFrequency, normalizeUpdateFrequency } from "./config/extensionUpdate";
 import shippedSponsorRegexConfig from "../ota/sponsorRegex.json";
+import type { DismissedStore } from "./localDetect/dismissed";
+import type { LocalDetectBackend, LocalDetectThrottle } from "./localDetect/types";
 
 export interface Permission {
     canSubmit: boolean;
@@ -71,6 +73,16 @@ interface SBConfig {
     enableMenuDanmakuSkip: boolean;
     danmakuOffsetMatchingRegexPattern: string;
     checkTimeDanmakuSkip: boolean;
+    enableLocalDetect: boolean;
+    /** Model categories turned into segments; each still follows its category option. */
+    localDetectCategories: string[];
+    localDetectSponsorThreshold: number;
+    localDetectOtherThreshold: number;
+    localDetectBackend: LocalDetectBackend;
+    localDetectThrottle: LocalDetectThrottle;
+    localDetectPauseOnBattery: boolean;
+    /** Empty uses the built-in download location. */
+    localDetectModelBaseUrl: string;
     muteSegments: boolean;
     fullVideoSegments: boolean;
     fullVideoLabelsOnThumbnailsMode: number;
@@ -245,6 +257,9 @@ interface SBStorage {
 
     // 最近一次 chrome.storage.sync 写入失败（如超出配额）；成功写入后清除。
     syncStorageError?: SyncStorageError;
+
+    // 本地识别“误判”区间，按 cid 保存，条数有上限
+    localDetectDismissed: DismissedStore;
 }
 
 class ConfigClass extends ProtoConfig<SBConfig, SBStorage> {
@@ -459,6 +474,16 @@ const syncDefaults = {
     enableMenuDanmakuSkip: false,
     danmakuOffsetMatchingRegexPattern: "(?:^|(右|右滑|按|右下|右向|右方向|→|⇒|⇢|⇨|⮕|🡆|🠺|🠾|🢒|👉))(\\d+)(下|次)?",
     checkTimeDanmakuSkip: true,
+
+    // local model detection (opt-in)
+    enableLocalDetect: false,
+    localDetectCategories: ["sponsor", "selfpromo", "interaction", "intro", "outro"],
+    localDetectSponsorThreshold: 0.85,
+    localDetectOtherThreshold: 0.65,
+    localDetectBackend: "auto" as LocalDetectBackend,
+    localDetectThrottle: "quiet" as LocalDetectThrottle,
+    localDetectPauseOnBattery: true,
+    localDetectModelBaseUrl: "",
 
     muteSegments: true,
     fullVideoSegments: true,
@@ -752,6 +777,7 @@ const localDefaults = {
     sponsorRegexRemoteConfig: null,
     lastSponsorRegexConfigCheck: 0,
     lastSponsorRegexConfigCheckFailed: false,
+    localDetectDismissed: {} as DismissedStore,
 };
 
 /**
