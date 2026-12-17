@@ -1,6 +1,6 @@
 import { registerUploaderSkipIntro } from "./content/uploaderSkipIntro";
 import { registerSkipRules } from "./content/skipRules/runtime";
-import { recordSkippedSegments } from "./content/skipScheduler";
+import { recordSkippedSegments, resetSponsorSkipped } from "./content/skipStats";
 import Config from "./config";
 import { createContentApp } from "./content/app";
 import { CONTENT_EVENTS } from "./content/app/events";
@@ -25,12 +25,6 @@ import {
     getPageLoaded,
     syncContentStateStore,
 } from "./content/state";
-import {
-    registerSkipScheduler,
-    resetSchedulerState,
-    resetSponsorSkipped,
-} from "./content/skipScheduler";
-import { registerSpeedUpManager, resetSpeedUpState } from "./content/speedUpManager";
 import { setupMessageListener } from "./content/messageHandler";
 import { addHotkeyListener } from "./content/hotkeyHandler";
 import { registerVideoListeners } from "./content/videoListeners";
@@ -43,8 +37,6 @@ import {
 } from "./types";
 import { addCleanupListener, cleanPage } from "./utils/cleanup";
 import { getPlayerSurfaces, observePlayerSurfaces } from "./player/PlayerSurface";
-import contentStyles from "../public/content.css";
-import sharedStyles from "../public/shared.css";
 import { GenericUtils } from "./utils/genericUtils";
 import { initI18n } from "./utils/i18n";
 import { logDebug, logUiLifecycle } from "./utils/logger";
@@ -57,6 +49,17 @@ import {
 
 const app = createContentApp();
 let lifecycleRegistered = false;
+let surfaceStylesPromise: Promise<string> | null = null;
+
+function loadSurfaceStyles(): Promise<string> {
+    if (!surfaceStylesPromise) {
+        surfaceStylesPromise = Promise.all([
+            fetch(chrome.runtime.getURL("content.css")).then(r => r.text()),
+            fetch(chrome.runtime.getURL("shared.css")).then(r => r.text()),
+        ]).then(parts => parts.join("\n"));
+    }
+    return surfaceStylesPromise;
+}
 
 setupPageLoadingListener();
 contentState.pageType = detectPageType();
@@ -76,7 +79,14 @@ if (getPageType() === PageType.Unsupported || getPageType() === PageType.Live) {
 
 function init(): void {
     cleanPage();
-    addCleanupListener(observePlayerSurfaces(surface => surface.mountStyles(contentStyles + "\n" + sharedStyles)));
+    addCleanupListener(observePlayerSurfaces(surface => {
+        if (surface.kind === "page") return () => undefined;
+        const fallbackCss = [
+            `@import url("${chrome.runtime.getURL("content.css")}");`,
+            `@import url("${chrome.runtime.getURL("shared.css")}");`,
+        ].join("\n");
+        return surface.mountStyles(fallbackCss, loadSurfaceStyles());
+    }));
     logUiLifecycle("content", "state", {
         action: "init",
         pageType: getPageType(),
@@ -100,7 +110,7 @@ function init(): void {
         app.bus.on(CONTENT_EVENTS.VIDEO_CHANNEL_RESOLVED, ({ channelIDInfo }) => {
             void channelIDChange(channelIDInfo);
         });
-        app.bus.on(CONTENT_EVENTS.CHANNEL_WHITELIST_CHANGED, ({ videoID, whitelisted, reason }) => {
+        app.bus.on(CONTENT_EVENTS.CHANNEL_WHITELIST_CHANGED, ({ videoID, reason }) => {
             if (videoID !== getVideoID()) {
                 return;
             }
@@ -108,10 +118,6 @@ function init(): void {
             if (reason === "popupToggle") {
                 void app.commands.execute("segments/lookup", {});
                 return;
-            }
-
-            if (reason === "channelResolved" && whitelisted && Config.config.forceChannelCheck && contentState.sponsorTimes?.length > 0) {
-                void app.commands.execute("skip/checkStartSponsors", undefined);
             }
         });
 
@@ -121,13 +127,7 @@ function init(): void {
     registerSegmentSubmission();
     registerPopupManager();
     registerSkipUIManager();
-    registerSkipRules({
-        stopLegacy: () => { resetSchedulerState(true); resetSpeedUpState(); },
-        startLegacy: () => { void app.commands.execute("skip/startSchedule", { includeIntersectingSegments: true }); },
-        record: (segments, saved) => recordSkippedSegments(segments, () => saved, true),
-    });
-    registerSkipScheduler();
-    registerSpeedUpManager();
+    registerSkipRules({ record: recordSkippedSegments });
     app.commands.register("config/applyCategoryColors", () => setCategoryColorCSSVariables());
 
     setCategoryColorCSSVariables();
@@ -160,8 +160,6 @@ function init(): void {
 }
 
 function resetValues() {
-    resetSchedulerState();
-    resetSpeedUpState();
     resetSubmissionState();
 
     contentState.previewedSegment = false;
@@ -181,13 +179,6 @@ function resetValues() {
 
     removeDurationAfterSkip();
     contentState.sponsorDataFound = false;
-
-    if (contentState.switchingVideos === null) {
-        contentState.switchingVideos = false;
-    } else {
-        contentState.switchingVideos = true;
-        logDebug("Setting switching videos to true (reset data)");
-    }
 
     app.ui.patchState({
         selectedSegment: null,

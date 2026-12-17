@@ -1,7 +1,7 @@
 import { prepareSegmentPolicies } from "../src/content/skipRules/policy";
 import { RuleInput } from "../src/content/skipRules/types";
 import { validateLocalDetectResult } from "../src/localDetect/bridge";
-import { localModelSkipOption } from "../src/localDetect/policy";
+import { isLocalModelAutoCapped, localModelCategoryOption } from "../src/localDetect/policy";
 import { LocalDetectResult } from "../src/localDetect/types";
 import { CategorySkipOption, SponsorTime } from "../src/types";
 
@@ -54,21 +54,17 @@ describe("local model policy", () => {
     const segment = (category: string, fullVideoGuard = false) =>
         ({ category, localModel: { confidence: 0.9, fullVideoGuard } }) as Pick<SponsorTime, "category" | "localModel">;
 
-    test("sponsor follows the category option; other categories cap at manual skip", () => {
-        expect(localModelSkipOption(segment("sponsor"), CategorySkipOption.AutoSkip, config)).toBe(CategorySkipOption.AutoSkip);
-        expect(localModelSkipOption(segment("selfpromo"), CategorySkipOption.AutoSkip, config)).toBe(CategorySkipOption.ManualSkip);
-        expect(localModelSkipOption(segment("intro"), CategorySkipOption.ShowOverlay, config)).toBe(CategorySkipOption.ShowOverlay);
-        expect(localModelSkipOption(segment("outro"), CategorySkipOption.Disabled, config)).toBe(CategorySkipOption.Disabled);
+    test("only sponsor segments short of the whole video may skip automatically", () => {
+        expect(isLocalModelAutoCapped(segment("sponsor"))).toBe(false);
+        expect(isLocalModelAutoCapped(segment("selfpromo"))).toBe(true);
+        expect(isLocalModelAutoCapped(segment("sponsor", true))).toBe(true);
     });
 
-    test("full-video segments never skip automatically", () => {
-        expect(localModelSkipOption(segment("sponsor", true), CategorySkipOption.AutoSkip, config)).toBe(CategorySkipOption.ManualSkip);
-    });
-
-    test("disabled feature or category turns the segment off", () => {
-        expect(localModelSkipOption(segment("sponsor"), CategorySkipOption.AutoSkip, { ...config, enableLocalDetect: false }))
+    test("a model segment follows its category option unless the feature or category is off", () => {
+        expect(localModelCategoryOption("intro", CategorySkipOption.ShowOverlay, config)).toBe(CategorySkipOption.ShowOverlay);
+        expect(localModelCategoryOption("sponsor", CategorySkipOption.AutoSkip, { ...config, enableLocalDetect: false }))
             .toBe(CategorySkipOption.Disabled);
-        expect(localModelSkipOption(segment("intro"), CategorySkipOption.ManualSkip, { ...config, localDetectCategories: ["sponsor"] }))
+        expect(localModelCategoryOption("intro", CategorySkipOption.ManualSkip, { ...config, localDetectCategories: ["sponsor"] }))
             .toBe(CategorySkipOption.Disabled);
     });
 

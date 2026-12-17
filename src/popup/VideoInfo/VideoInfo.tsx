@@ -1,11 +1,10 @@
-import { Button } from "antd";
-import { MessageInstance } from "antd/es/message/interface";
 import * as React from "react";
 import { RefreshIcon } from "../../components/icon/refresh";
 import Config from "../../config";
 import { LocalDetectStatusResponse, Message, RefreshSegmentsResponse } from "../../messageTypes";
 import { SponsorSourceType, SponsorTime } from "../../types";
 import { exportTimes } from "../../utils/exporter";
+import { PopupMessageApi } from "../popupMessage";
 import PopupSegment from "./PopupSegment";
 
 const BUTTON_REFRESH_DURATION = 349;
@@ -20,7 +19,7 @@ function localDetectStatusText(response: LocalDetectStatusResponse | undefined):
 }
 
 interface VideoInfoProps {
-    messageApi: MessageInstance;
+    messageApi: PopupMessageApi;
     sendTabMessage: (data: Message, callback?) => void;
     sendTabMessageAsync: (data: Message) => Promise<unknown>;
     copyToClipboard: (text: string) => void;
@@ -196,15 +195,14 @@ class VideoInfo extends React.Component<VideoInfoProps, VideoInfoState> {
                         <p className="videoListDisclaimer">{chrome.i18n.getMessage("disclaimer")}</p>
                         {this.state.localDetectStatus && <p className="sbLocalDetectStatus">{this.state.localDetectStatus}</p>}
                     </div>
-                    <Button
+                    <button
+                        type="button"
                         id="refreshSegmentsButton"
-                        shape="circle"
-                        type="text"
                         title={chrome.i18n.getMessage("refreshSegments")}
                         onClick={this.refreshSegments.bind(this)}
                     >
                         <RefreshIcon spin={this.state.loading} style={{ fontSize: 16, padding: 1 }} />
-                    </Button>
+                    </button>
                 </div>
 
                 {/* Video Segments */}

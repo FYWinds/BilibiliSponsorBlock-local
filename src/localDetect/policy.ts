@@ -23,10 +23,3 @@ export function localModelCategoryOption(category: string, categoryOption: Categ
 export function isLocalModelAutoCapped(segment: Pick<SponsorTime, "category" | "localModel">): boolean {
     return segment.category !== "sponsor" || !!segment.localModel?.fullVideoGuard;
 }
-
-/** Effective option: capped categories and full-video segments turn AutoSkip into ManualSkip. */
-export function localModelSkipOption(segment: Pick<SponsorTime, "category" | "localModel">,
-    categoryOption: CategorySkipOption | undefined, config: LocalModelPolicyConfig): CategorySkipOption {
-    const option = localModelCategoryOption(segment.category, categoryOption, config);
-    return option === CategorySkipOption.AutoSkip && isLocalModelAutoCapped(segment) ? CategorySkipOption.ManualSkip : option;
-}

@@ -4,7 +4,7 @@ import {
     resolveServers, OfficialServers,
 } from "./officialServers";
 import { normalizeServerAddress } from "./serverConfig";
-import type { ServerNodeMetadata } from "./serverImport";
+import { compareServerNodes, mergeServerNodeMetadata, type ServerNodeMetadata } from "./serverImport";
 
 export function getOfficialServers(): OfficialServers {
     const remote = Config.local?.officialServers;
@@ -62,7 +62,9 @@ export function mergeServerMetadata(metadata?: Record<string, ServerNodeMetadata
     const next: Record<string, ServerNodeMetadata> = { ...(Config.local?.serverMetadata ?? {}) };
     for (const [address, meta] of entries) {
         const normalized = normalizeServerAddress(address);
-        if (normalized) next[normalized] = meta;
+        if (!normalized) continue;
+        const merged = mergeServerNodeMetadata(next[normalized], meta);
+        if (merged) next[normalized] = merged;
     }
     Config.local.serverMetadata = next;
 }
@@ -70,18 +72,34 @@ export function mergeServerMetadata(metadata?: Record<string, ServerNodeMetadata
 export function applyImportedServers(
     primary: string,
     mirrors: string[],
-    metadata?: Record<string, ServerNodeMetadata>
+    metadata?: Record<string, ServerNodeMetadata>,
+    options: { mode?: "overwrite" | "merge" } = {}
 ): void {
     const normalizedPrimary = normalizeServerAddress(primary);
     const uniqueMirrors = [...new Set(mirrors.map(normalizeServerAddress))].filter(
         (address) => address && address !== normalizedPrimary
     );
     mergeServerMetadata(metadata);
+
+    let nextMirrors = uniqueMirrors;
+    if (options.mode === "merge") {
+        const current = getEffectiveServers();
+        const combined = [
+            ...(current.primary ? [normalizeServerAddress(current.primary)] : []),
+            ...current.mirrors.map(normalizeServerAddress),
+            ...uniqueMirrors,
+        ];
+        const allMetadata = Config.local?.serverMetadata ?? {};
+        nextMirrors = [...new Set(combined)]
+            .filter((address) => address && address !== normalizedPrimary)
+            .sort((a, b) => compareServerNodes({ address: a, meta: allMetadata[a] }, { address: b, meta: allMetadata[b] }));
+    }
+
     Config.config.serverPreferences = normalizeServerPreferences({
         ...Config.config.serverPreferences,
         primary: normalizedPrimary,
         followOfficial: false,
-        added: uniqueMirrors,
+        added: nextMirrors,
     });
 }
 

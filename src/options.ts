@@ -14,7 +14,10 @@ import {
 } from "./config/serverPreferences";
 import {
     COMMUNITY_SERVER_CONFIG_URL,
+    OFFICIAL_MIRROR_NODES_URL,
+    compareServerNodes,
     isServerConfigUrl,
+    mergeParsedServerImports,
     parseServerImportText,
     ParsedServerImport,
     ServerNodeMetadata,
@@ -53,7 +56,8 @@ import { setupSyncStorageWarning } from "./options/syncStorageWarning";
 import { setupWebDavBackup } from "./options/webdavBackup";
 import { setupLocalDetectOptions } from "./options/localDetect";
 import { omitCloudBackupSecrets } from "./backup/webdav";
-import { PURIFY_CONFIG_KEYS, PurifyConfigKey, RECOMMENDED_PURIFY_CONFIG_KEYS } from "./content/pagePurify";
+import { PURIFY_CONFIG_KEYS, PurifyConfigKey, RECOMMENDED_PURIFY_CONFIG_KEYS } from "./config/purifyKeys";
+import { requestServerPermissions } from "./options/serverPermissions";
 
 let embed = false;
 
@@ -86,15 +90,12 @@ async function init() {
     // setup message component
     void setMessageNotice(Config.config.darkMode);
 
-    // Retired links only select the behavior section, never enable the experiment.
+    // Redirect retired #skip-rules links to the behavior tab.
     if (location.hash === "#skip-rules") {
         const url = new URL(location.href);
         url.hash = "behavior";
         window.history.replaceState(null, "", url.toString());
     }
-    // The public rollout switch has exactly two states. Shadow remains an internal diagnostic mode.
-    if (Config.config.skipEngineMode === "shadow") Config.config.skipEngineMode = "legacy";
-    updateBehaviorMode();
     // selected tab
     if (location.hash != "") {
         const substr = location.hash.slice(1);
@@ -138,19 +139,16 @@ async function init() {
 
     for (let i = 0; i < optionsElements.length; i++) {
         const dependentOnName = optionsElements[i].getAttribute("data-dependent-on");
-        const dependentOn = optionsContainer.querySelector(`[data-sync='${dependentOnName}']`);
-        let isDependentOnReversed = false;
-        if (dependentOn)
-            isDependentOnReversed =
-                dependentOn.getAttribute("data-toggle-type") === "reverse" ||
-                optionsElements[i].getAttribute("data-dependent-on-inverted") === "true";
+        const isDependentOnReversed = dependentOnName
+            ? isDependentOptionReversed(optionsContainer, optionsElements[i], dependentOnName)
+            : false;
 
         if (
             (await shouldHideOption(optionsElements[i])) ||
-            (dependentOn && (isDependentOnReversed ? Config.config[dependentOnName] : !Config.config[dependentOnName]))
+            (dependentOnName && (isDependentOnReversed ? Config.config[dependentOnName] : !Config.config[dependentOnName]))
         ) {
             optionsElements[i].classList.add("hidden", "hiding");
-            if (!dependentOn) continue;
+            if (!dependentOnName) continue;
         }
 
         const option = optionsElements[i].getAttribute("data-sync");
@@ -183,17 +181,6 @@ async function init() {
 
                     // See if anything extra must be run
                     switch (option) {
-                        case "disableAutoSkip":
-                            if (!checkbox.checked) {
-                                // Enable the notice
-                                Config.config["dontShowNotice"] = false;
-
-                                const showNoticeSwitch = <HTMLInputElement>(
-                                    document.querySelector("[data-sync='dontShowNotice'] > div > label > input")
-                                );
-                                showNoticeSwitch.checked = true;
-                            }
-                            break;
                         case "darkMode":
                             if (checkbox.checked) {
                                 document.documentElement.setAttribute("data-theme", "dark");
@@ -462,12 +449,6 @@ async function init() {
     window.addEventListener("scroll", () => createStickyHeader());
 
     optionsContainer.classList.add("animated");
-    const legacyEngineToggle = document.querySelector<HTMLInputElement>("#legacy-engine-enabled");
-    legacyEngineToggle.addEventListener("change", () => {
-        Config.config.skipRulesRollout = "existing";
-        Config.config.skipEngineMode = legacyEngineToggle.checked ? "legacy" : "rules";
-        updateBehaviorMode();
-    });
 }
 
 function setPurifyPreset(keys: readonly PurifyConfigKey[], value: boolean): void {
@@ -485,16 +466,6 @@ function setupPurifyQuickActions(): void {
     document.getElementById("purifyDisableAll")?.addEventListener("click", () => {
         setPurifyPreset(PURIFY_CONFIG_KEYS, false);
     });
-}
-
-/** The saved engine choice is also the only source of truth for the behavior page. */
-function updateBehaviorMode(): void {
-    const enabled = Config.config.skipEngineMode === "rules";
-    document.querySelector<HTMLInputElement>("#legacy-engine-enabled").checked = !enabled;
-    document.getElementById("classic-behavior").classList.toggle("hidden", enabled);
-    document.getElementById("legacy-notice-settings").classList.toggle("hidden", enabled);
-    document.getElementById("skip-rules").classList.toggle("hidden", !enabled);
-    document.getElementById("behavior").classList.toggle("rules-enabled", enabled);
 }
 
 function createStickyHeader() {
@@ -524,12 +495,17 @@ async function shouldHideOption(element: Element): Promise<boolean> {
     );
 }
 
+function isDependentOptionReversed(container: Element, dependent: Element, key: string): boolean {
+    const source = container.querySelector(`[data-sync='${key}']`);
+    return source?.getAttribute("data-toggle-type") === "reverse" ||
+        dependent.getAttribute("data-dependent-on-inverted") === "true";
+}
+
 /** Local clicks and storage updates share one cancellable visibility transition. */
 async function updateDependentOptions(container: Element, key: string): Promise<void> {
     for (const dependent of container.querySelectorAll(`[data-dependent-on='${key}']`)) {
         const forceHide = await shouldHideOption(dependent);
-        const source = container.querySelector(`[data-sync='${key}']`);
-        const reverse = source?.getAttribute("data-toggle-type") === "reverse" || dependent.getAttribute("data-dependent-on-inverted") === "true";
+        const reverse = isDependentOptionReversed(container, dependent, key);
         // Read the current setting after the async check, including any intervening clicks.
         const hidden = forceHide || (reverse ? !!Config.config[key] : !Config.config[key]);
         clearTimeout(dependentOptionTimers.get(dependent));
@@ -577,10 +553,6 @@ function optionsConfigUpdateListener(changes: StorageChangesObject) {
 
     // Settings edited on the rules page must also update dependent native controls.
     for (const key of Object.keys(changes)) void updateDependentOptions(optionsContainer, key);
-
-    if (changes.skipEngineMode) {
-        updateBehaviorMode();
-    }
 
     if ("darkMode" in changes) {
         document.documentElement.setAttribute("data-theme", Config.config.darkMode ? "dark" : "light");
@@ -653,13 +625,6 @@ function activatePrivateTextChange(element: HTMLElement) {
     const textBox = <HTMLInputElement>element.querySelector(".option-text-box");
     const option = element.getAttribute("data-sync");
     const optionType = element.getAttribute("data-sync-type");
-
-    // See if anything extra must be done
-    switch (option) {
-        case "invidiousInstances":
-            element.querySelector(".option-hidden-section").classList.remove("hidden");
-            return;
-    }
 
     let result = Config.config[option];
     // See if anything extra must be done
@@ -797,31 +762,6 @@ function validateServerAddress(input: string): string {
     return input;
 }
 
-function getServerPermissionPattern(address: string): string | null {
-    try {
-        const url = new URL(address);
-        return `${url.protocol}//${url.hostname}/*`;
-    } catch {
-        return null;
-    }
-}
-
-async function requestServerPermissions(addresses: string[]): Promise<boolean> {
-    const origins = [
-        ...new Set(addresses.map(getServerPermissionPattern).filter((origin): origin is string => origin !== null)),
-    ];
-    if (origins.length === 0) return true;
-
-    const hasPermissions = await new Promise<boolean>((resolve) => {
-        chrome.permissions.contains({ origins, permissions: [] }, resolve);
-    });
-    if (hasPermissions) return true;
-
-    return new Promise<boolean>((resolve) => {
-        chrome.permissions.request({ origins, permissions: [] }, resolve);
-    });
-}
-
 function setupServerList(element: HTMLElement): void {
     const input = element.querySelector(".server-new-address") as HTMLInputElement;
     const addButton = element.querySelector(".server-add-button") as HTMLButtonElement;
@@ -880,6 +820,7 @@ function setupServerList(element: HTMLElement): void {
                     primaryInput.dataset.resolvedAddress = address;
                     if (saveButton) updatePrimaryServerSaveButton(primaryInput, saveButton);
                 }
+                refreshServerStatus();
                 setTimeout(() => probeServerNode(address), 100);
             })();
         } else if (button.dataset.serverAction === "check") {
@@ -966,36 +907,71 @@ function appendServerMetadataBadges(container: HTMLElement, meta?: ServerNodeMet
     }
 }
 
+interface ServerImportPreviewOptions {
+    showSummary?: boolean;
+    initialUnchecked?: Set<string>;
+    initialPrimary?: string;
+    configuredAddresses?: Set<string>;
+    onUncheckedChange?: (address: string, checked: boolean) => void;
+    onPrimaryChange?: (address: string) => void;
+}
+
+function getPreviewRoleBadge(
+    address: string,
+    meta: ServerNodeMetadata | undefined,
+    fallbackPrimary: string
+): { className: string; messageKey: string } {
+    const isCatalogPrimary = meta?.role ? meta.role === "primary" : address === fallbackPrimary;
+    if (isCatalogPrimary) {
+        return { className: "server-node-badge official", messageKey: "serverNodePreferred" };
+    }
+    if (meta?.audited) {
+        return { className: "server-node-badge audited", messageKey: "serverNodeAuditedMirror" };
+    }
+    return { className: "server-node-badge", messageKey: "serverNodeCommunityMirror" };
+}
+
 function renderServerImportPreview(
     previewList: HTMLElement,
     parsed: ParsedServerImport,
     applyButton: HTMLButtonElement,
-    radioGroupName: string
+    radioGroupName: string,
+    options: ServerImportPreviewOptions = {}
 ): () => ParsedServerImport | null {
     previewList.replaceChildren();
 
     const addresses = [parsed.primary, ...parsed.mirrors];
-    const selected = new Set<string>(addresses);
-    let chosenPrimary = parsed.primary;
+    const unchecked = options.initialUnchecked ?? new Set<string>();
+    const selected = new Set<string>(addresses.filter((address) => !unchecked.has(address)));
+    let chosenPrimary =
+        options.initialPrimary && addresses.includes(options.initialPrimary)
+            ? options.initialPrimary
+            : parsed.primary;
+    if (chosenPrimary) selected.add(chosenPrimary);
 
-    const summary = document.createElement("div");
+    const summary = options.showSummary === false ? null : document.createElement("div");
     const updateSummary = (): void => {
-        summary.textContent = chrome.i18n.getMessage("serverImportPreviewSummary", [String(selected.size)]);
+        if (summary) {
+            summary.textContent = chrome.i18n.getMessage("serverImportPreviewSummary", [String(selected.size)]);
+        }
         applyButton.disabled = selected.size === 0;
     };
-    previewList.append(summary);
+    if (summary) previewList.append(summary);
 
     const rows = new Map<string, { row: HTMLElement; radio: HTMLInputElement }>();
 
     const syncSelectionUI = (): void => {
         if (!selected.has(chosenPrimary)) {
             chosenPrimary = addresses.find((address) => selected.has(address)) ?? "";
+            options.onPrimaryChange?.(chosenPrimary);
         }
         for (const [address, { row, radio }] of rows) {
             const isChecked = selected.has(address);
+            const isPrimaryChoice = isChecked && address === chosenPrimary;
             row.classList.toggle("unchecked", !isChecked);
+            row.classList.toggle("primary-selected", isPrimaryChoice);
             radio.disabled = !isChecked;
-            radio.checked = isChecked && address === chosenPrimary;
+            radio.checked = isPrimaryChoice;
         }
         updateSummary();
     };
@@ -1009,13 +985,14 @@ function renderServerImportPreview(
 
         const checkbox = document.createElement("input");
         checkbox.type = "checkbox";
-        checkbox.checked = true;
+        checkbox.checked = selected.has(address);
         checkbox.addEventListener("change", () => {
             if (checkbox.checked) {
                 selected.add(address);
             } else {
                 selected.delete(address);
             }
+            options.onUncheckedChange?.(address, checkbox.checked);
             syncSelectionUI();
         });
 
@@ -1023,6 +1000,7 @@ function renderServerImportPreview(
         body.className = "server-import-preview-body";
 
         const urlLine = document.createElement("span");
+        urlLine.className = "server-node-address";
         urlLine.textContent = address;
         body.append(urlLine);
 
@@ -1030,14 +1008,19 @@ function renderServerImportPreview(
         const metaRow = document.createElement("div");
         metaRow.className = "server-node-meta";
 
+        const roleInfo = getPreviewRoleBadge(address, meta, parsed.primary);
         const roleBadge = document.createElement("span");
-        roleBadge.className = "server-node-badge";
-        const isCatalogPrimary = meta?.role ? meta.role === "primary" : address === parsed.primary;
-        roleBadge.textContent = chrome.i18n.getMessage(
-            isCatalogPrimary ? "serverNodePreferred" : "serverNodeFallback"
-        );
+        roleBadge.className = roleInfo.className;
+        roleBadge.textContent = chrome.i18n.getMessage(roleInfo.messageKey);
         metaRow.append(roleBadge);
         appendServerMetadataBadges(metaRow, meta);
+
+        if (options.configuredAddresses?.has(address)) {
+            const configuredBadge = document.createElement("span");
+            configuredBadge.className = "server-node-badge configured";
+            configuredBadge.textContent = chrome.i18n.getMessage("serverNodeConfigured");
+            metaRow.append(configuredBadge);
+        }
         body.append(metaRow);
 
         checkLabel.append(checkbox, body);
@@ -1051,6 +1034,9 @@ function renderServerImportPreview(
         radio.addEventListener("change", () => {
             if (radio.checked) {
                 chosenPrimary = address;
+                selected.add(address);
+                options.onUncheckedChange?.(address, true);
+                options.onPrimaryChange?.(chosenPrimary);
                 syncSelectionUI();
             }
         });
@@ -1083,12 +1069,11 @@ function renderServerImportPreview(
     };
 }
 
-async function fetchRemoteServerConfig(
+async function fetchParsedServerConfigFromUrl(
     configUrl: string,
-    triggerButton: HTMLButtonElement
+    options: { requestPermission?: boolean } = {}
 ): Promise<ParsedServerImport | null> {
-    if (!(await requestServerPermissions([configUrl]))) return null;
-    triggerButton.disabled = true;
+    if (options.requestPermission !== false && !(await requestServerPermissions([configUrl]))) return null;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), SERVER_IMPORT_TIMEOUT_MS);
     try {
@@ -1112,15 +1097,30 @@ async function fetchRemoteServerConfig(
         return null;
     } finally {
         clearTimeout(timer);
+    }
+}
+
+async function fetchRemoteServerConfig(
+    configUrl: string,
+    triggerButton: HTMLButtonElement
+): Promise<ParsedServerImport | null> {
+    triggerButton.disabled = true;
+    try {
+        return await fetchParsedServerConfigFromUrl(configUrl);
+    } finally {
         triggerButton.disabled = false;
     }
 }
 
-async function applyServerImport(parsed: ParsedServerImport, onApplied?: () => void): Promise<void> {
+async function applyServerImport(
+    parsed: ParsedServerImport,
+    onApplied?: () => void,
+    mode: "overwrite" | "merge" = "overwrite"
+): Promise<void> {
     const granted = await requestServerPermissions([parsed.primary, ...parsed.mirrors]);
     if (!granted) return;
 
-    applyImportedServers(parsed.primary, parsed.mirrors, parsed.metadata);
+    applyImportedServers(parsed.primary, parsed.mirrors, parsed.metadata, { mode });
     onApplied?.();
 
     const primaryInput = document.querySelector<HTMLInputElement>("#primaryServerRow .server-address-input");
@@ -1131,7 +1131,7 @@ async function applyServerImport(parsed: ParsedServerImport, onApplied?: () => v
         if (saveButton) updatePrimaryServerSaveButton(primaryInput, saveButton);
     }
 
-    if (parsed.mirrors.length > 0) {
+    if (parsed.mirrors.length > 0 || mode === "merge") {
         const toggleButton = document.getElementById("serverMirrorToggle");
         const mirrorContent = document.getElementById("serverMirrorContent");
         const toggleCaret = toggleButton?.querySelector<HTMLElement>(".server-mirror-caret");
@@ -1144,17 +1144,247 @@ async function applyServerImport(parsed: ParsedServerImport, onApplied?: () => v
     }
 
     showMessage(chrome.i18n.getMessage("serverImportSuccess"), "success");
+    refreshServerStatus();
     setTimeout(() => probeServerNode(parsed.primary), 100);
+}
+
+type RecommendSourceKey = "official" | "nkbe";
+
+const RECOMMEND_SOURCE_URLS: Record<RecommendSourceKey, string> = {
+    official: OFFICIAL_MIRROR_NODES_URL,
+    nkbe: COMMUNITY_SERVER_CONFIG_URL,
+};
+
+function setupRecommendServerModal(): void {
+    const openButton = document.getElementById("serverImportRecommendButton") as HTMLButtonElement | null;
+    const modal = document.getElementById("serverRecommendModal");
+    const closeButton = document.getElementById("serverRecommendCloseButton") as HTMLButtonElement | null;
+    const cancelButton = document.getElementById("serverRecommendCancelButton") as HTMLButtonElement | null;
+    const officialButton = document.getElementById("serverRecommendOfficialButton") as HTMLButtonElement | null;
+    const nkbeButton = document.getElementById("serverRecommendNkbeButton") as HTMLButtonElement | null;
+    const officialStatus = document.getElementById("serverRecommendOfficialStatus");
+    const nkbeStatus = document.getElementById("serverRecommendNkbeStatus");
+    const allButton = document.getElementById("serverRecommendAllButton") as HTMLButtonElement | null;
+    const statsText = document.getElementById("serverRecommendStats");
+    const previewList = document.getElementById("serverRecommendPreviewList");
+    const applyButton = document.getElementById("serverRecommendApplyButton") as HTMLButtonElement | null;
+
+    if (
+        !openButton || !modal || !closeButton || !cancelButton || !officialButton || !nkbeButton ||
+        !officialStatus || !nkbeStatus || !allButton || !statsText || !previewList || !applyButton
+    ) {
+        return;
+    }
+
+    const activeSources = new Set<RecommendSourceKey>();
+    const cachedImports = new Map<RecommendSourceKey, ParsedServerImport>();
+    const loadingSources = new Set<RecommendSourceKey>();
+    const uncheckedUrls = new Set<string>();
+    let selectedPrimary = "";
+    let getPendingImport: (() => ParsedServerImport | null) | null = null;
+
+    const sourceControls: Record<RecommendSourceKey, { button: HTMLButtonElement; status: HTMLElement }> = {
+        official: { button: officialButton, status: officialStatus },
+        nkbe: { button: nkbeButton, status: nkbeStatus },
+    };
+
+    const officialUrlEl = document.getElementById("serverRecommendOfficialUrl");
+    if (officialUrlEl) officialUrlEl.textContent = RECOMMEND_SOURCE_URLS.official;
+    const nkbeUrlEl = document.getElementById("serverRecommendNkbeUrl");
+    if (nkbeUrlEl) nkbeUrlEl.textContent = RECOMMEND_SOURCE_URLS.nkbe;
+
+    const renderEmptyState = (): void => {
+        const empty = document.createElement("div");
+        empty.className = "small-description bsb-dialog-empty";
+        empty.textContent = chrome.i18n.getMessage("serverRecommendEmpty");
+        previewList.replaceChildren(empty);
+    };
+
+    const rebuildModal = (): void => {
+        for (const key of ["official", "nkbe"] as RecommendSourceKey[]) {
+            const { button, status } = sourceControls[key];
+            const isLoading = loadingSources.has(key);
+            const isActive = activeSources.has(key);
+            button.disabled = isLoading;
+            button.classList.toggle("fetched", isActive);
+            button.setAttribute("aria-pressed", String(isActive));
+            status.textContent = chrome.i18n.getMessage(
+                isLoading
+                    ? "serverRecommendSourceLoading"
+                    : isActive
+                      ? "serverRecommendSourceActive"
+                      : "serverRecommendSourceIdle"
+            );
+        }
+
+        const bothActive = activeSources.has("official") && activeSources.has("nkbe");
+        allButton.disabled = loadingSources.size > 0;
+        allButton.textContent = chrome.i18n.getMessage(
+            bothActive ? "serverRecommendClearAll" : "serverRecommendFetchAll"
+        );
+
+        const activeImports = (["official", "nkbe"] as RecommendSourceKey[])
+            .filter((key) => activeSources.has(key))
+            .map((key) => cachedImports.get(key))
+            .filter((item): item is ParsedServerImport => Boolean(item));
+
+        const merged = mergeParsedServerImports(activeImports);
+        if (!merged) {
+            getPendingImport = null;
+            selectedPrimary = "";
+            statsText.textContent = chrome.i18n.getMessage("serverRecommendStatsEmpty");
+            applyButton.disabled = true;
+            renderEmptyState();
+            return;
+        }
+
+        const effective = getEffectiveServers();
+        const configuredAddresses = new Set(
+            [effective.primary, ...effective.mirrors].map(normalizeServerAddress).filter(Boolean)
+        );
+        const totalNodes = 1 + merged.result.mirrors.length;
+        const summaryParts = [chrome.i18n.getMessage("serverRecommendStatsSummary", [String(totalNodes)])];
+        if (merged.duplicatesMerged > 0) {
+            summaryParts.push(
+                chrome.i18n.getMessage("serverRecommendStatsMerged", [String(merged.duplicatesMerged)])
+            );
+        }
+        statsText.textContent = summaryParts.join(" · ");
+
+        const allAddresses = new Set([merged.result.primary, ...merged.result.mirrors]);
+        if (!selectedPrimary || !allAddresses.has(selectedPrimary)) {
+            selectedPrimary =
+                effective.primary && allAddresses.has(normalizeServerAddress(effective.primary))
+                    ? normalizeServerAddress(effective.primary)
+                    : merged.result.primary;
+        }
+
+        getPendingImport = renderServerImportPreview(
+            previewList,
+            merged.result,
+            applyButton,
+            "serverRecommendPrimary",
+            {
+                showSummary: false,
+                initialUnchecked: uncheckedUrls,
+                initialPrimary: selectedPrimary,
+                configuredAddresses,
+                onUncheckedChange: (address, checked) => {
+                    if (checked) uncheckedUrls.delete(address);
+                    else uncheckedUrls.add(address);
+                },
+                onPrimaryChange: (address) => {
+                    selectedPrimary = address;
+                },
+            }
+        );
+    };
+
+    const toggleSource = async (key: RecommendSourceKey): Promise<void> => {
+        if (loadingSources.has(key)) return;
+        if (activeSources.has(key)) {
+            activeSources.delete(key);
+            rebuildModal();
+            return;
+        }
+
+        loadingSources.add(key);
+        rebuildModal();
+        try {
+            const parsed = await fetchParsedServerConfigFromUrl(RECOMMEND_SOURCE_URLS[key]);
+            if (parsed) {
+                cachedImports.set(key, parsed);
+                activeSources.add(key);
+            }
+        } finally {
+            loadingSources.delete(key);
+            rebuildModal();
+        }
+    };
+
+    const toggleAllSources = async (): Promise<void> => {
+        if (loadingSources.size > 0) return;
+        const bothActive = activeSources.has("official") && activeSources.has("nkbe");
+        if (bothActive) {
+            activeSources.clear();
+            rebuildModal();
+            return;
+        }
+
+        const missingKeys = (["official", "nkbe"] as RecommendSourceKey[]).filter(
+            (key) => !activeSources.has(key)
+        );
+        const missingUrls = missingKeys.map((key) => RECOMMEND_SOURCE_URLS[key]);
+        if (!(await requestServerPermissions(missingUrls))) return;
+
+        for (const key of missingKeys) loadingSources.add(key);
+        rebuildModal();
+        try {
+            await Promise.all(
+                missingKeys.map(async (key) => {
+                    const parsed = await fetchParsedServerConfigFromUrl(RECOMMEND_SOURCE_URLS[key], {
+                        requestPermission: false,
+                    });
+                    if (parsed) {
+                        cachedImports.set(key, parsed);
+                        activeSources.add(key);
+                    }
+                })
+            );
+        } finally {
+            for (const key of missingKeys) loadingSources.delete(key);
+            rebuildModal();
+        }
+    };
+
+    const openModal = (): void => {
+        modal.hidden = false;
+        rebuildModal();
+    };
+
+    const closeModal = (): void => {
+        modal.hidden = true;
+    };
+
+    openButton.addEventListener("click", openModal);
+    closeButton.addEventListener("click", closeModal);
+    cancelButton.addEventListener("click", closeModal);
+    modal.addEventListener("click", (event) => {
+        if (event.target === modal) closeModal();
+    });
+    document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && !modal.hidden) closeModal();
+    });
+
+    officialButton.addEventListener("click", () => {
+        void toggleSource("official");
+    });
+    nkbeButton.addEventListener("click", () => {
+        void toggleSource("nkbe");
+    });
+    allButton.addEventListener("click", () => {
+        void toggleAllSources();
+    });
+
+    applyButton.addEventListener("click", () => {
+        const selectedImport = getPendingImport?.();
+        if (!selectedImport) return;
+        const modeInput = modal.querySelector<HTMLInputElement>(
+            'input[name="serverRecommendApplyMode"]:checked'
+        );
+        const applyMode: "merge" | "overwrite" = modeInput?.value === "overwrite" ? "overwrite" : "merge";
+        void applyServerImport(selectedImport, closeModal, applyMode);
+    });
 }
 
 function setupServerImport(): void {
     const input = document.getElementById("serverImportInput") as HTMLInputElement | null;
     const importButton = document.getElementById("serverImportButton") as HTMLButtonElement | null;
-    const nkbeButton = document.getElementById("serverImportNkbeButton") as HTMLButtonElement | null;
     const preview = document.getElementById("serverImportPreview");
     const previewList = document.getElementById("serverImportPreviewList");
     const applyButton = document.getElementById("serverImportApplyButton") as HTMLButtonElement | null;
     const cancelButton = document.getElementById("serverImportCancelButton") as HTMLButtonElement | null;
+    setupRecommendServerModal();
     if (!input || !importButton || !preview || !previewList || !applyButton || !cancelButton) return;
 
     let getPendingImport: (() => ParsedServerImport | null) | null = null;
@@ -1206,12 +1436,6 @@ function setupServerImport(): void {
     importButton.addEventListener("click", () => {
         void handleImport();
     });
-    nkbeButton?.addEventListener("click", async () => {
-        input.value = COMMUNITY_SERVER_CONFIG_URL;
-        const parsed = await fetchRemoteServerConfig(COMMUNITY_SERVER_CONFIG_URL, nkbeButton);
-        if (!parsed) return;
-        showPreview(parsed);
-    });
     input.addEventListener("keydown", (event) => {
         if (event.key === "Enter") void handleImport();
     });
@@ -1248,18 +1472,17 @@ function checkPrimaryServerAddress(
     });
 }
 
+let serverStatusRequest = 0;
+
 function probeServerNode(address: string, button?: HTMLButtonElement): void {
+    serverStatusRequest += 1;
     if (button) button.disabled = true;
     setServerNodeChecking(address);
 
-    chrome.runtime.sendMessage({ message: "probeServerNode", address }, (status: ServerRouterStatus) => {
+    chrome.runtime.sendMessage({ message: "probeServerNode", address }, () => {
         if (button) button.disabled = false;
-        if (chrome.runtime.lastError || !status) {
-            refreshServerStatus();
-            return;
-        }
-
-        renderServerStatus(status);
+        void chrome.runtime.lastError;
+        refreshServerStatus();
     });
 }
 
@@ -1282,8 +1505,9 @@ function setServerNodeChecking(address: string): void {
 function refreshServerStatus(): void {
     if (!document.getElementById("serverNodeList")) return;
 
+    const request = ++serverStatusRequest;
     chrome.runtime.sendMessage({ message: "getServerStatus" }, (status: ServerRouterStatus) => {
-        if (chrome.runtime.lastError || !status) return;
+        if (chrome.runtime.lastError || !status || request !== serverStatusRequest) return;
         renderServerStatus(status);
     });
 }
@@ -1304,10 +1528,18 @@ function renderServerStatus(status: ServerRouterStatus): void {
     const primaryRole = primaryRow.querySelector<HTMLElement>(".server-node-role");
     const primaryKind = primaryAddress ? getServerKind(primaryAddress, getOfficialServers()) : "custom";
     primaryRow.dataset.serverKind = primaryKind;
+    const primaryMetaData = primaryAddress ? getServerMetadata(primaryAddress) : undefined;
     if (primaryRole) {
-        primaryRole.textContent = chrome.i18n.getMessage(
-            primaryAddress ? SERVER_KIND_MESSAGE[primaryKind] : "serverNodePreferred"
-        );
+        const primaryRoleMessage = !primaryAddress
+            ? "serverNodePreferred"
+            : primaryKind !== "custom"
+              ? SERVER_KIND_MESSAGE[primaryKind]
+              : primaryMetaData?.role === "primary"
+                ? "officialPrimaryServer"
+                : primaryMetaData?.audited
+                  ? "serverNodeAuditedMirror"
+                  : SERVER_KIND_MESSAGE[primaryKind];
+        primaryRole.textContent = chrome.i18n.getMessage(primaryRoleMessage);
     }
     const primarySource = document.getElementById("primaryServerSource");
     if (primarySource) {
@@ -1323,7 +1555,7 @@ function renderServerStatus(status: ServerRouterStatus): void {
     if (primaryMeta) {
         primaryMeta.replaceChildren();
         if (primaryAddress) {
-            appendServerMetadataBadges(primaryMeta, getServerMetadata(primaryAddress));
+            appendServerMetadataBadges(primaryMeta, primaryMetaData);
         }
         primaryMeta.hidden = primaryMeta.childElementCount === 0;
     }
@@ -1355,7 +1587,14 @@ function renderServerStatus(status: ServerRouterStatus): void {
     }
 
     const mirrorAddresses = new Set(getEffectiveServers().mirrors.map(normalizeServerAddress));
-    const mirrors = status.nodes.filter((node) => node.address !== primaryAddress && mirrorAddresses.has(node.address));
+    const mirrors = status.nodes
+        .filter((node) => node.address !== primaryAddress && mirrorAddresses.has(node.address))
+        .sort((a, b) =>
+            compareServerNodes(
+                { address: a.address, meta: getServerMetadata(a.address) },
+                { address: b.address, meta: getServerMetadata(b.address) }
+            )
+        );
     count.textContent = chrome.i18n.getMessage("serverNodeCount", [String(mirrors.length)]);
     const mirrorHealth = getMirrorSummaryState(mirrors);
     mirrorState.hidden = mirrorHealth === null;
@@ -1387,17 +1626,29 @@ function renderServerStatus(status: ServerRouterStatus): void {
         meta.className = "server-node-meta";
 
         const kind = getServerKind(node.address, getOfficialServers());
+        const nodeMeta = getServerMetadata(node.address);
         row.dataset.serverKind = kind;
         const badge = document.createElement("span");
-        badge.className = `server-node-badge ${kind === "custom" ? "community" : "official"}`;
-        badge.textContent = chrome.i18n.getMessage(SERVER_KIND_MESSAGE[kind]);
+        if (kind !== "custom") {
+            badge.className = "server-node-badge official";
+            badge.textContent = chrome.i18n.getMessage(SERVER_KIND_MESSAGE[kind]);
+        } else if (nodeMeta?.role === "primary") {
+            badge.className = "server-node-badge official";
+            badge.textContent = chrome.i18n.getMessage("officialPrimaryServer");
+        } else if (nodeMeta?.audited) {
+            badge.className = "server-node-badge audited";
+            badge.textContent = chrome.i18n.getMessage("serverNodeAuditedMirror");
+        } else {
+            badge.className = "server-node-badge community";
+            badge.textContent = chrome.i18n.getMessage(SERVER_KIND_MESSAGE[kind]);
+        }
         meta.append(badge);
         const source = document.createElement("span");
         source.className = "server-node-badge";
         source.textContent = chrome.i18n.getMessage(Config.config.serverPreferences.added.includes(node.address)
             ? "serverSourceManual" : "serverSourceOfficial");
         meta.append(source);
-        appendServerMetadataBadges(meta, getServerMetadata(node.address));
+        appendServerMetadataBadges(meta, nodeMeta);
 
         copy.append(address, meta);
 
@@ -1515,7 +1766,6 @@ function copyDebugOutputToClipboard() {
         primary: output.config.serverPreferences.primary === null ? "Official feed" : "Manual address",
         added: output.config.serverPreferences.added.length,
     };
-    output.config.invidiousInstances = output.config.invidiousInstances.length;
     output.config.whitelistedChannels = output.config.whitelistedChannels.length;
 
     // Copy object to clipboard

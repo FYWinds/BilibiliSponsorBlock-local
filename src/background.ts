@@ -1,8 +1,7 @@
 import { isCommunityStats } from "./contributions/communityModel";
 import { contributionValidator } from "./contributions/model";
-import "content-scripts-register-polyfill";
 import Config from "./config";
-import { isStoreBuild } from "./config/buildFlags";
+import { extensionUpdateCheckEnabled } from "./config/updateSource";
 import { reportCidReplacement } from "./requests/background/cidReplacement";
 import { checkExtensionUpdate, setupExtensionUpdates } from "./requests/background/extensionUpdate";
 import { checkSponsorRegexConfigUpdate } from "./requests/background/sponsorRegexConfigUpdate";
@@ -11,18 +10,14 @@ import { clearAllCacheBackground, segmentsCache, videoLabelCache } from "./reque
 import { getSegmentsBackground } from "./requests/background/segmentRequest";
 import { getVideoLabelBackground } from "./requests/background/videoLabelRequest";
 import { submitVote } from "./requests/background/voteRequest";
-import { CacheStats, NewVideoID, Registration } from "./types";
+import { CacheStats, NewVideoID } from "./types";
 import { setupWebDavAutoBackup } from "./backup/webdavAutoBackup";
-import { chromeP } from "./utils/browserApi";
 import { getHash } from "./utils/hash";
 import { initI18n, isExplicitLocale, loadLocaleCatalog } from "./utils/i18n";
 import { generateUserID } from "./utils/setup";
 import { setupTabUpdates } from "./utils/tab-updates";
 
 const popupPort: Record<string, chrome.runtime.Port> = {};
-
-// Used only on Firefox, which does not support non persistent background pages.
-const contentScriptRegistrations = {};
 
 declare function importScripts(...urls: string[]): void;
 
@@ -33,7 +28,7 @@ if (typeof importScripts === "function" && chrome.offscreen) {
 }
 
 setupBackgroundRequestProxy();
-if (!isStoreBuild()) {
+if (extensionUpdateCheckEnabled()) {
     setupExtensionUpdates();
 }
 setupTabUpdates(Config);
@@ -83,12 +78,6 @@ chrome.runtime.onMessage.addListener(function (request, sender, callback) {
             return false;
         case "openPage":
             chrome.tabs.create({ url: chrome.runtime.getURL(request.url) });
-            return false;
-        case "registerContentScript":
-            registerFirefoxContentScript(request);
-            return false;
-        case "unregisterContentScript":
-            unregisterFirefoxContentScript(request.id);
             return false;
         case "tabs": {
             chrome.tabs.query(
@@ -158,77 +147,6 @@ chrome.runtime.onInstalled.addListener(function () {
     }, 1500);
 });
 
-/**
- * Only works on Firefox.
- * Firefox requires that it be applied after every extension restart.
- *
- * @param {JSON} options
- */
-async function registerFirefoxContentScript(options: Registration) {
-    if ("scripting" in chrome && "getRegisteredContentScripts" in chrome.scripting) {
-        const existingRegistrations = await chromeP.scripting
-            .getRegisteredContentScripts({
-                ids: [options.id],
-            })
-            .catch(() => []);
-
-        if (
-            existingRegistrations &&
-            existingRegistrations.length > 0 &&
-            options.matches.every((match) => existingRegistrations[0].matches.includes(match))
-        ) {
-            // No need to register another script, already registered
-            return;
-        }
-    }
-
-    await unregisterFirefoxContentScript(options.id);
-
-    if ("scripting" in chrome && "getRegisteredContentScripts" in chrome.scripting) {
-        await chromeP.scripting.registerContentScripts([
-            {
-                id: options.id,
-                runAt: "document_start",
-                matches: options.matches,
-                allFrames: options.allFrames,
-                js: options.js,
-                css: options.css,
-                persistAcrossSessions: true,
-            },
-        ]);
-    } else {
-        chrome.contentScripts
-            .register({
-                allFrames: options.allFrames,
-                js: options.js?.map?.((file) => ({ file })),
-                css: options.css?.map?.((file) => ({ file })),
-                matches: options.matches,
-            })
-            .then((registration) => void (contentScriptRegistrations[options.id] = registration));
-    }
-}
-
-/**
- * Only works on Firefox.
- * Firefox requires that this is handled by the background script
- */
-async function unregisterFirefoxContentScript(id: string) {
-    if ("scripting" in chrome && "getRegisteredContentScripts" in chrome.scripting) {
-        try {
-            await chromeP.scripting.unregisterContentScripts({
-                ids: [id],
-            });
-        } catch (e) {
-            // Not registered yet
-        }
-    } else {
-        if (contentScriptRegistrations[id]) {
-            contentScriptRegistrations[id].unregister();
-            delete contentScriptRegistrations[id];
-        }
-    }
-}
-
 function setupBackgroundRequestProxy() {
     chrome.runtime.onMessage.addListener((request, sender, callback) => {
         if (request.message === "getLocaleMessages") {
@@ -242,7 +160,7 @@ function setupBackgroundRequestProxy() {
             return true;
         }
         if (request.message === "checkExtensionUpdate") {
-            if (isStoreBuild()) {
+            if (!extensionUpdateCheckEnabled()) {
                 callback({ status: "unpublished" });
                 return false;
             }

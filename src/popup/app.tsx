@@ -1,17 +1,19 @@
-import { ConfigProvider, message, theme } from "antd";
 import * as React from "react";
 import ExtensionUpdate from "../components/ExtensionUpdate";
 import Config from "../config";
 import { StorageChangesObject } from "../config/config";
 import { getEffectiveServers } from "../config/serverPreferences";
 import { IsChannelWhitelistedResponse, IsInfoFoundMessageResponse, Message, PageLogsResponse, PopupMessage } from "../messageTypes";
+import { setMessageNotice } from "../render/MessageNotice";
 import { NewVideoID, PortVideo, SponsorTime } from "../types";
 import { waitFor } from "../utils/index";
 import ControlMenu from "./ControlMenu";
 import PopupFooter from "./PopupFooter";
 import { MessageHandler } from "./PopupMessageHandler";
+import { popupMessageApi } from "./popupMessage";
 import { PortVideoSection } from "./PortVideoSection";
 import SubmitBox from "./SubmitBox";
+import WrappedBanner from "./WrappedBanner";
 import UserWork from "./UserWork";
 import VideoInfo from "./VideoInfo/VideoInfo";
 
@@ -54,10 +56,10 @@ function app() {
     const submitBoxRef = React.createRef<SubmitBox>();
 
     const [darkMode, setDarkMode] = React.useState<boolean>(() => Config.config?.darkMode ?? true);
-    const [messageApi, messageContextHolder] = message.useMessage();
 
     React.useEffect(() => {
         document.documentElement.dataset.theme = darkMode ? "dark" : "light";
+        void setMessageNotice(darkMode);
     }, [darkMode]);
 
     React.useEffect(() => {
@@ -241,7 +243,7 @@ function app() {
     async function copyPageLogs(): Promise<void> {
         const response = (await sendTabMessageAsync({ message: "getLogs" })) as PageLogsResponse;
         if (!response?.page) {
-            messageApi.error(chrome.i18n.getMessage("copyPageLogsFailed"));
+            popupMessageApi.error(chrome.i18n.getMessage("copyPageLogsFailed"));
             return;
         }
 
@@ -255,7 +257,7 @@ function app() {
         };
 
         copyToClipboard(JSON.stringify(exportPayload, null, 2));
-        messageApi.success(chrome.i18n.getMessage("copyPageLogsSuccess"));
+        popupMessageApi.success(chrome.i18n.getMessage("copyPageLogsSuccess"));
     }
 
     function sendTabMessage(data: Message, callback?) {
@@ -314,94 +316,87 @@ function app() {
     }
 
     return (
-        <ConfigProvider
-            theme={{
-                algorithm: darkMode ? theme.darkAlgorithm : theme.defaultAlgorithm,
-                token: {
-                    colorPrimary: darkMode ? "#fb7299" : "#e85382",
-                    borderRadius: 8,
-                },
-            }}
-        >
-            {messageContextHolder}
-            <div id="sponsorblockPopup" className="sponsorBlockPageBody sb-preload">
-                <button
-                    title={chrome.i18n.getMessage("closePopup")}
-                    className={"sbCloseButton" + (isEmbed ? "" : " hidden")}
-                    onClick={() => sendTabMessage({ message: "closePopup" })}
-                >
-                    <img src="icons/close.png" width="15" height="15" alt="Close icon" />
-                </button>
+        <div id="sponsorblockPopup" className="sponsorBlockPageBody sb-preload">
+            <button
+                title={chrome.i18n.getMessage("closePopup")}
+                className={"sbCloseButton" + (isEmbed ? "" : " hidden")}
+                onClick={() => sendTabMessage({ message: "closePopup" })}
+            >
+                <img src="icons/close.png" width="15" height="15" alt="Close icon" />
+            </button>
 
-                {!Config.config.cleanPopup && (
-                    <header className={"sbPopupLogo"}>
-                        <div className="sbPopupBrand">
-                            <img
-                                src="icons/IconSponsorBlocker.svg"
-                                alt="SponsorBlock"
-                                width="26"
-                                height="26"
-                                id="sponsorBlockPopupLogo"
-                            />
-                            <p className="u-mZ">{chrome.i18n.getMessage("fullName")}</p>
-                        </div>
-                        <span className="sbPopupVersion">v{chrome.runtime.getManifest().version}</span>
-                    </header>
-                )}
-
-                <ExtensionUpdate compact />
-
-                {Config.config.testingServer && (
-                    <div
-                        id="sbBetaServerWarning"
-                        title={chrome.i18n.getMessage("openOptionsPage")}
-                        onClick={() => openOptionsAt("advanced")}
-                    >
-                        {chrome.i18n.getMessage("betaServerWarning")}
+            {!Config.config.cleanPopup && (
+                <header className={"sbPopupLogo"}>
+                    <div className="sbPopupBrand">
+                        <img
+                            src="icons/IconSponsorBlocker.svg"
+                            alt="SponsorBlock"
+                            width="26"
+                            height="26"
+                            id="sponsorBlockPopupLogo"
+                        />
+                        <p className="u-mZ">{chrome.i18n.getMessage("fullName")}</p>
                     </div>
-                )}
+                    <span className="sbPopupVersion">v{chrome.runtime.getManifest().version}</span>
+                </header>
+            )}
 
-                {!Config.config.testingServer && <NoServerWarning openOptionsAt={openOptionsAt} />}
+            <ExtensionUpdate compact />
 
-                <VideoInfo
-                    ref={videoInfoRef}
-                    messageApi={messageApi}
-                    sendTabMessage={sendTabMessage}
-                    sendTabMessageAsync={sendTabMessageAsync}
-                    copyToClipboard={copyToClipboard}
-                />
+            {!Config.config.cleanPopup && <WrappedBanner />}
 
-                <ControlMenu
-                    ref={controlMenuRef}
-                    messageApi={messageApi}
-                    openOptionsAt={openOptionsAt}
-                    sendTabMessage={sendTabMessage}
-                    sendTabMessageAsync={sendTabMessageAsync}
-                />
+            {Config.config.testingServer && (
+                <div
+                    id="sbBetaServerWarning"
+                    title={chrome.i18n.getMessage("openOptionsPage")}
+                    onClick={() => openOptionsAt("advanced")}
+                >
+                    {chrome.i18n.getMessage("betaServerWarning")}
+                </div>
+            )}
 
-                <PortVideoSection
-                    ref={portVideoRef}
-                    messageApi={messageApi}
-                    sendTabMessage={sendTabMessage}
-                    sendTabMessageAsync={sendTabMessageAsync}
-                />
+            {!Config.config.testingServer && <NoServerWarning openOptionsAt={openOptionsAt} />}
 
-                {/* <!-- Submit box --> */}
-                {!Config.config.cleanPopup && (
-                    <>
+            <VideoInfo
+                ref={videoInfoRef}
+                messageApi={popupMessageApi}
+                sendTabMessage={sendTabMessage}
+                sendTabMessageAsync={sendTabMessageAsync}
+                copyToClipboard={copyToClipboard}
+            />
+
+            <ControlMenu
+                ref={controlMenuRef}
+                messageApi={popupMessageApi}
+                openOptionsAt={openOptionsAt}
+                sendTabMessage={sendTabMessage}
+                sendTabMessageAsync={sendTabMessageAsync}
+            />
+
+            <PortVideoSection
+                ref={portVideoRef}
+                messageApi={popupMessageApi}
+                sendTabMessage={sendTabMessage}
+                sendTabMessageAsync={sendTabMessageAsync}
+            />
+
+            {/* <!-- Submit box --> */}
+            {!Config.config.cleanPopup && (
+                <>
+                    {!Config.config.hideSegmentCreationInPopup && (
                         <SubmitBox
                             ref={submitBoxRef}
                             sendTabMessage={sendTabMessage}
                             sendTabMessageAsync={sendTabMessageAsync}
                         />
+                    )}
 
-                        <UserWork messageApi={messageApi} copyToClipboard={copyToClipboard} />
+                    <UserWork messageApi={popupMessageApi} copyToClipboard={copyToClipboard} />
 
-                        <PopupFooter copyPageLogs={copyPageLogs} />
-                    </>
-                )}
-            </div>
-        </ConfigProvider>
+                    <PopupFooter copyPageLogs={copyPageLogs} />
+                </>
+            )}
+        </div>
     );
 }
 

@@ -110,6 +110,9 @@
     "extensionUpdateCheck": {
         "message": "立即检查"
     },
+    "extensionUpdateOpenStore": {
+        "message": "前往 Firefox 附加组件商店"
+    },
     "extensionUpdateDownload": {
         "message": "打开发布页 / 下载"
     },
@@ -546,9 +549,6 @@
         "message": "已跳至 {0}",
         "description": "Used for skipping to things (Skipped to Highlight)"
     },
-    "disableAutoSkip": {
-        "message": "禁用自动跳过"
-    },
     "enableAutoSkip": {
         "message": "启用自动跳过"
     },
@@ -681,12 +681,6 @@
     "enableSkipOnSeekToSegment": {
         "message": "快进到片段中间时仍然跳过"
     },
-    "whatSkipOnSeekToSegment": {
-        "message": "启用后，当你通过方向键快进跳过了广告片段的开头、但仍处于片段中间时，插件依然会自动跳过该片段。"
-    },
-    "optionSectionSkipNotice": {
-        "message": "跳过提醒弹窗"
-    },
     "optionSectionPlayerAndButtons": {
         "message": "播放器和按钮区"
     },
@@ -705,14 +699,8 @@
     "skipNoticeDurationBefore": {
         "message": "“空降提醒弹窗”提前显示时间（秒）："
     },
-    "skipNoticeDurationBeforeDescription": {
-        "message": "提前提醒您跳过片段的弹窗的提前时间。"
-    },
     "skipNoticeDuration": {
         "message": "“空降提醒弹窗”跳过后或跳过提醒显示时间（秒）："
-    },
-    "skipNoticeDurationDescription": {
-        "message": "您跳过片段或者提醒您跳过片段的弹窗的显示时长。用于您对片段投票或跳过/取消跳过。\n手动跳过片段的提醒弹窗可能会显示更久。"
     },
     "shortCheck": {
         "message": "以下的提交短于您的最小持续时间选项。这代表它们可能已经被提交，只是由于该选项被忽略了。您确定要提交吗？"
@@ -783,13 +771,13 @@
         "message": "尚未配置片段服务器，点击前往设置页导入或填写"
     },
     "serverImportPlaceholder": {
-        "message": "粘贴配置 JSON URL（推荐 https://nkbe.top/bilisponsorblock/servers.v4.json）或直接粘贴地址/JSON"
+        "message": "粘贴配置 JSON / API URL（如 .../api/mirror/nodes）或直接粘贴地址/JSON"
     },
     "serverImportAction": {
         "message": "读取/导入"
     },
     "serverImportFetchRecommended": {
-        "message": "拉取 nkbe.top 推荐节点"
+        "message": "获取推荐节点"
     },
     "serverSpeedtestAction": {
         "message": "节点测速"
@@ -799,6 +787,73 @@
     },
     "serverImportApply": {
         "message": "授权并应用"
+    },
+    "serverNodeAuditedMirror": {
+        "message": "有审镜像"
+    },
+    "serverNodeCommunityMirror": {
+        "message": "社区镜像"
+    },
+    "serverNodeConfigured": {
+        "message": "已配置"
+    },
+    "serverRecommendModalTitle": {
+        "message": "获取推荐节点"
+    },
+    "serverRecommendModalDesc": {
+        "message": "选择数据源按需拉取（需授予对应域名权限），重复地址会自动去重并合并元数据。"
+    },
+    "serverRecommendSourceOfficial": {
+        "message": "官方审查镜像源"
+    },
+    "serverRecommendSourceNkbe": {
+        "message": "NkBe 公众镜像源"
+    },
+    "serverRecommendSourceIdle": {
+        "message": "点击拉取"
+    },
+    "serverRecommendSourceActive": {
+        "message": "已启用 · 点击关闭"
+    },
+    "serverRecommendSourceLoading": {
+        "message": "拉取中..."
+    },
+    "serverRecommendFetchAll": {
+        "message": "全部拉取并自动去重"
+    },
+    "serverRecommendClearAll": {
+        "message": "清空已拉取源"
+    },
+    "serverRecommendEmpty": {
+        "message": "请点击上方数据源开始拉取节点列表。"
+    },
+    "serverRecommendStatsEmpty": {
+        "message": "尚未拉取节点"
+    },
+    "serverRecommendStatsSummary": {
+        "message": "共 $COUNT$ 个节点",
+        "placeholders": {
+            "count": {
+                "content": "$1"
+            }
+        }
+    },
+    "serverRecommendStatsMerged": {
+        "message": "去重合并 $COUNT$ 项",
+        "placeholders": {
+            "count": {
+                "content": "$1"
+            }
+        }
+    },
+    "serverImportModeLabel": {
+        "message": "应用方式："
+    },
+    "serverImportModeMerge": {
+        "message": "追加合并"
+    },
+    "serverImportModeOverwrite": {
+        "message": "覆盖当前列表"
     },
     "serverImportInvalid": {
         "message": "无法识别服务器配置格式，请检查链接或地址是否有效"
@@ -1375,14 +1430,8 @@
     "enableSpeedUp": {
         "message": "将跳过替换为倍速快进"
     },
-    "whatEnableSpeedUp": {
-        "message": "启用后，自动跳过的片段将不会被直接跳过，而是以设定的倍速快速播放。快进过程中可照常观看内容，适合不想完全错过但希望快速略过的场景。"
-    },
     "speedUpPlaybackRate": {
         "message": "快进倍速"
-    },
-    "speedUpPlaybackRateDescription": {
-        "message": "设置快进时的播放倍速，范围 2x ~ 16x。例如 3x 表示以 3 倍速播放广告片段，结束后自动恢复原速。当前播放倍速与设置倍速相同时改为叠加快进（如当前 2x、设置 2x，则以 4x 快进）。拖动进度条或手动调整倍速会立即退出快进状态。"
     },
     "downvoteDescription": {
         "message": "不正确/错误的时间"
@@ -1686,6 +1735,12 @@
     },
     "cleanPopup": {
         "message": "简化弹出窗口内容"
+    },
+    "hideSegmentCreationInPopup": {
+        "message": "在弹出窗口中隐藏片段提交"
+    },
+    "hideSegmentCreationInPopupDescription": {
+        "message": "仅隐藏工具栏弹窗里的“记录片段/提交”区块，快捷键和播放器按钮仍可使用。"
     },
     "syncDisabledWarning": {
         "message": "Warning: Extension storage has been disabled in your browser. Settings will not be saved if you try saving them."
@@ -2006,21 +2061,6 @@
     "rules_title": {
         "message": "片段规则引擎"
     },
-    "rules_enableLegacy": {
-        "message": "启用老版片段规则引擎"
-    },
-    "rules_enableLegacyDescription": {
-        "message": "开启后使用老版片段处理逻辑和设置页面，关闭则使用新版。已有设置会保留。"
-    },
-    "rules_inactive": {
-        "message": "规则引擎未启用。以下设置仍会保存，对照与测试展示规则引擎启用后的行为。"
-    },
-    "rules_shadow": {
-        "message": "当前为仅对照模式，不接管视频播放。"
-    },
-    "rules_active": {
-        "message": "已启用"
-    },
     "rules_tab_segments": {
         "message": "片段设置"
     },
@@ -2034,7 +2074,7 @@
         "message": "规则说明"
     },
     "rules_segmentDescription": {
-        "message": "设置各类片段的处理方式及进度条颜色。切换新旧引擎时保留这些设置。"
+        "message": "设置各类片段的处理方式及进度条颜色。"
     },
     "rules_previewSwitch": {
         "message": "提前显示提醒弹窗"
@@ -3848,5 +3888,95 @@
     },
     "localDetectModelBaseUrlInvalid": {
         "message": "地址需以 http:// 或 https:// 开头"
+    },
+    "wrappedPageTitle": {
+        "message": "$1 年度回顾 · 我将如闪电般空降"
+    },
+    "wrappedHeading": {
+        "message": "你的 $1 空降回顾"
+    },
+    "wrappedGreeting": {
+        "message": "$1，谢谢你这一年为大家标记片段。"
+    },
+    "wrappedGreetingAnonymous": {
+        "message": "谢谢你这一年为大家标记片段。"
+    },
+    "wrappedYearLabel": {
+        "message": "年份"
+    },
+    "wrappedSubmissions": {
+        "message": "提交片段"
+    },
+    "wrappedVideos": {
+        "message": "涉及视频"
+    },
+    "wrappedSkips": {
+        "message": "被跳过次数"
+    },
+    "wrappedSaved": {
+        "message": "为观众节省"
+    },
+    "wrappedSavedHint": {
+        "message": "统计今年提交的片段至今被跳过的时间"
+    },
+    "wrappedMonthsTitle": {
+        "message": "每月提交"
+    },
+    "wrappedMonth": {
+        "message": "$1月"
+    },
+    "wrappedBusiestDay": {
+        "message": "最忙碌的一天：$1，提交了 $2 个片段"
+    },
+    "wrappedFirstSubmission": {
+        "message": "今年第一次提交：$1"
+    },
+    "wrappedCategoriesTitle": {
+        "message": "你最常标记的类别"
+    },
+    "wrappedTopVideosTitle": {
+        "message": "被跳过最多的视频"
+    },
+    "wrappedVideoSkips": {
+        "message": "被跳过 $1 次"
+    },
+    "wrappedUntitled": {
+        "message": "（暂无标题）"
+    },
+    "wrappedFastestTitle": {
+        "message": "手速最快的一次"
+    },
+    "wrappedFastestText": {
+        "message": "视频发布后 $1 就标记好了"
+    },
+    "wrappedEmptyTitle": {
+        "message": "这一年还没有提交片段"
+    },
+    "wrappedEmptyText": {
+        "message": "看视频时遇到恰饭或片头，按下标记按钮就能帮到下一位观众。"
+    },
+    "wrappedNoUser": {
+        "message": "还没有用户 ID，提交过片段后再来看看吧。"
+    },
+    "wrappedLoadFailed": {
+        "message": "年度回顾加载失败，服务器可能尚未支持此功能。"
+    },
+    "wrappedRetry": {
+        "message": "重试"
+    },
+    "wrappedLoading": {
+        "message": "正在生成年度回顾…"
+    },
+    "wrappedFooter": {
+        "message": "每年 12 月 31 日至春节假期结束提供入口 · 时间以台北时间计算"
+    },
+    "wrappedBannerTitle": {
+        "message": "你的 $1 空降年度回顾来了"
+    },
+    "wrappedBannerText": {
+        "message": "看看这一年你帮大家跳过了多少"
+    },
+    "wrappedBannerDismiss": {
+        "message": "关闭年度回顾提示"
     }
 }

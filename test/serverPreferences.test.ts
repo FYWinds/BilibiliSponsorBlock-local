@@ -2,8 +2,8 @@
 import Config from "../src/config";
 import { builtinServers, getServerKind, isOfficialServers, migrateServerPreferences, resolveServers } from "../src/config/officialServers";
 import {
-    addServer, applyImportedServers, getEffectiveServers, getOfficialServers,
-    promoteMirrorToPrimary, removeServer, resetServerList, setPrimaryServer,
+    addServer, applyImportedServers, getEffectiveServers, getOfficialServers, getServerMetadata,
+    mergeServerMetadata, promoteMirrorToPrimary, removeServer, resetServerList, setPrimaryServer,
 } from "../src/config/serverPreferences";
 
 jest.mock("../src/config", () => ({
@@ -276,4 +276,57 @@ test("an empty official list preserves manual addresses without restoring retire
     });
     expect(resolveServers({ version: 2, nodes: [] }, { ...preferences, primary: "https://pinned.example" }))
         .toEqual({ primary: "https://pinned.example", mirrors: ["https://user.example"] });
+});
+
+test("mergeServerMetadata performs field-level merge without wiping existing fields", () => {
+    Config.local.serverMetadata = {};
+    mergeServerMetadata({
+        "https://shared.example": {
+            role: "mirror",
+            region: "Cloudflare",
+            mode: "upstream-first",
+            providerName: "Community",
+        },
+    });
+    mergeServerMetadata({
+        "https://shared.example/": {
+            role: "mirror",
+            audited: true,
+        },
+    });
+
+    expect(getServerMetadata("https://shared.example")).toEqual({
+        role: "mirror",
+        audited: true,
+        region: "Cloudflare",
+        mode: "upstream-first",
+        providerName: "Community",
+    });
+});
+
+test("applyImportedServers merge mode preserves existing nodes and sorts audited mirrors first", () => {
+    Config.local.serverMetadata = {};
+    applyImportedServers(
+        "https://primary.example",
+        ["https://a-community.example"],
+        {
+            "https://primary.example": { role: "primary", audited: true },
+            "https://a-community.example": { role: "mirror" },
+        }
+    );
+
+    applyImportedServers(
+        "https://primary.example",
+        ["https://z-audited.example"],
+        {
+            "https://primary.example": { role: "primary", audited: true },
+            "https://z-audited.example": { role: "mirror", audited: true },
+        },
+        { mode: "merge" }
+    );
+
+    expect(getEffectiveServers()).toEqual({
+        primary: "https://primary.example",
+        mirrors: ["https://z-audited.example", "https://a-community.example"],
+    });
 });

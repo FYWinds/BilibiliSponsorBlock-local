@@ -67,16 +67,18 @@
 | --- | --- | --- |
 | **Chrome / Chromium 系** | 102+ | 前往 [Chrome Web Store](https://chromewebstore.google.com/detail/bpheenkkpfbnibpaigfbpgpdgegicnlk) |
 | **Microsoft Edge** | 102+ | 前往 [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/cijfppphclkccmodoeibogbfdmheojae) |
-| **Firefox** | 桌面端 140+ / Android 142+ | AMO 商店审核中；过渡期间请从 [GitHub Release](https://github.com/BilibiliSponsorBlock/plugin/releases/latest) 下载 `FirefoxExtension.zip`，在 `about:debugging` 中临时加载 |
+| **Firefox** | 桌面端 140+ / Android 142+ | 前往 [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/biliflashdrop/)，或从 [GitHub Release](https://github.com/BilibiliSponsorBlock/plugin/releases/latest) 下载经 Mozilla 签名的 `FirefoxExtension.xpi` 直接安装 |
 | **Safari（实验性）** | macOS | 从 [GitHub Release](https://github.com/BilibiliSponsorBlock/plugin/releases/latest) 下载 `Safari-macOS-universal.dmg` |
 
 <details>
-<summary><strong>Chrome / Edge 手动安装（.crx）步骤</strong></summary>
+<summary><strong>Chrome / Edge 手动安装（.zip）步骤</strong></summary>
 
-1. 从 [GitHub Release](https://github.com/BilibiliSponsorBlock/plugin/releases/latest) 下载 `ChromeExtension.crx`。
+> 建议优先通过上方 **Chrome Web Store** / **Microsoft Edge Add-ons** 安装以获取自动更新；浏览器默认会拦截非商店来源的离线 `.crx` 安装包。如无法访问商店，请改用压缩包手动加载：
+
+1. 从 [GitHub Release](https://github.com/BilibiliSponsorBlock/plugin/releases/latest) 下载 `ChromeExtension.zip` 并解压到本地文件夹（使用期间请勿删除该文件夹）。
 2. 打开浏览器扩展管理页面（`chrome://extensions/` 或 `edge://extensions/`）。
-3. 开启右上角的 **开发者模式**。
-4. 将下载好的 `.crx` 文件直接拖入扩展管理页面完成安装。
+3. 开启 **开发者模式**。
+4. 点击 **加载已解压的扩展程序**（Edge 为 **加载解压缩的扩展**），选择刚解压出的目录（包含 `manifest.json` 的文件夹）完成安装。
 
 </details>
 

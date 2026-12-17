@@ -21,7 +21,7 @@ flowchart LR
   subgraph ISO["页面 isolated world"]
     LD["localdetect/content.js<br/>取流级联 + 扫描调度"]
     BR["src/localDetect<br/>校验 + 去重合并"]
-    ENG["跳过引擎 ×2 / 进度条 / 提示条 / 提交"]
+    ENG["跳过规则引擎 / 进度条 / 提示条 / 提交"]
   end
   subgraph BG["service worker"]
     LBG["localdetect/background.js<br/>转发 + 结果缓存"]
@@ -112,4 +112,4 @@ flowchart LR
 
 - `npm run test:localdetect`：识别端的类型检查与单元测试。
 - `npx jest test/localDetectMerge.test.ts test/localDetectBridge.test.ts test/localDetectGate.test.ts`：合并规则、结果校验与放行规则。
-- `npx playwright test e2e/local-detect.real.spec.ts`：真实页面上的端到端流程（下载模型、识别、跳过、微调提交、误判），两套播放引擎各跑一遍。需要能访问 bilibili.com 与模型下载地址。
+- `npx playwright test e2e/local-detect.real.spec.ts`：真实页面上的端到端流程（下载模型、识别、跳过、微调提交、误判、服务器已有片段时不识别）。需要能访问 bilibili.com 与模型下载地址。

@@ -567,6 +567,51 @@ select {
 .toggleSwitchContainer-switch {
 	margin-bottom: 6px;
 }
+.sbSwitch {
+	position: relative;
+	display: inline-block;
+	box-sizing: border-box;
+	min-width: 44px;
+	width: 44px;
+	height: 22px;
+	padding: 0;
+	border: 0;
+	border-radius: 999px;
+	background: rgba(154, 160, 173, 0.35);
+	cursor: pointer;
+	vertical-align: middle;
+	transition: background-color 0.2s ease;
+}
+.sbSwitch:hover {
+	background: rgba(154, 160, 173, 0.5);
+}
+.sbSwitch.sbSwitchChecked {
+	background: #fb7299;
+}
+.sbSwitch.sbSwitchChecked:hover {
+	background: #ff85a7;
+}
+.sbSwitch:focus-visible {
+	outline: 2px solid var(--sb-accent);
+	outline-offset: 2px;
+}
+.sbSwitchHandle {
+	position: absolute;
+	top: 2px;
+	left: 2px;
+	width: 18px;
+	height: 18px;
+	border-radius: 50%;
+	background: #ffffff;
+	box-shadow: 0 2px 4px rgba(0, 35, 11, 0.2);
+	transition: transform 0.2s cubic-bezier(0.12, 0.4, 0.29, 1.46);
+}
+.sbSwitch.sbSwitchChecked .sbSwitchHandle {
+	transform: translateX(22px);
+}
+#sponsorBlockPopupBody #sbMessageHost {
+	top: 12px;
+}
 
 /*
  * Notice that appears when whitelisting a channel, that recommends
@@ -705,14 +750,15 @@ select {
 	background-color: var(--sb-surface);
 	border: 1px solid var(--sb-border);
 	box-shadow: var(--sb-card-shadow);
-	overflow: hidden;
 }
+/* Round the header manually: the card itself cannot clip, the contribution hint must escape it. */
 .sbYourWorkBox > .sbHeader {
 	padding: 9px 14px !important;
 	font-size: 12.5px;
 	font-weight: 600;
 	color: var(--sb-grey-fg-color);
 	background: var(--sb-grey-bg-color);
+	border-radius: 11px 11px 0 0;
 }
 .sbYourWorkCols {
 	display: flex;
@@ -1010,4 +1056,53 @@ select {
 }
 .sbContributionHint .sbContributionDismiss:hover {
 	text-decoration: underline;
+}
+
+/* Year in Review banner: 31 December until the Spring Festival holiday ends. */
+.sbWrappedBanner {
+	display: flex;
+	align-items: stretch;
+	margin: 10px 12px 4px;
+	border-radius: 10px;
+	background: linear-gradient(90deg, var(--sb-accent), #00a1d6);
+	color: #ffffff;
+	overflow: hidden;
+}
+.sbWrappedBannerOpen {
+	flex: 1;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	padding: 8px 12px;
+	border: 0;
+	background: transparent;
+	color: inherit;
+	text-align: left;
+	font: inherit;
+	cursor: pointer;
+}
+.sbWrappedBannerOpen strong {
+	font-size: 13px;
+}
+.sbWrappedBannerOpen span {
+	font-size: 12px;
+	opacity: 0.9;
+}
+.sbWrappedBannerClose {
+	padding: 0 12px;
+	border: 0;
+	background: transparent;
+	color: inherit;
+	font-size: 16px;
+	cursor: pointer;
+	opacity: 0.8;
+}
+.sbWrappedBannerOpen:hover,
+.sbWrappedBannerClose:hover {
+	background: rgba(255, 255, 255, 0.12);
+}
+.sbWrappedBannerOpen:focus-visible,
+.sbWrappedBannerClose:focus-visible {
+	outline: 2px solid #ffffff;
+	outline-offset: -2px;
 }

@@ -59,7 +59,7 @@ jobs:
             echo "::notice::CHROME_CRX_PRIVATE_KEY unavailable (e.g. fork PR); skipping ChromeExtension.crx signing"
           fi
 
-          # Firefox (ZIP until AMO review provides signed XPI)
+          # Firefox (unsigned ZIP; signed XPI comes from AMO at store publish time)
           npm run clean
           npm run build:firefox
           test -s dist/manifest.json
@@ -86,7 +86,7 @@ jobs:
   safari:
     name: Build Safari macOS app
     needs: build
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 30
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer

@@ -84,11 +84,9 @@ async function playThroughSkip(page: Page, segment: PageSegment): Promise<void> 
     }), { timeout: 45_000, intervals: [500] }).toBeGreaterThan(segment.segment[1] - 1);
 }
 
-// Both playback engines carry their own policy branch for model segments.
-(["legacy", "rules"] as const).forEach((engine) => test.describe(`@real local model segment source (${engine} engine)`, () => {
+test.describe("@real local model segment source", () => {
     test.beforeEach(async ({ extensionContext, extensionPage, extensionServiceWorker, extensionId }, testInfo) => {
         testInfo.setTimeout(360_000);
-        await writeSyncStorage(extensionServiceWorker, { skipEngineMode: engine });
         await enableLocalDetectWithModel(extensionContext, extensionServiceWorker, extensionId);
         await openRealBilibiliPage(extensionPage, testInfo, realVideoUrl);
     });
@@ -165,7 +163,7 @@ async function playThroughSkip(page: Page, segment: PageSegment): Promise<void> 
         await waitForFullScan(sendContentMessage);
         expect(await localModelSegments(sendContentMessage)).toEqual([]);
     });
-}));
+});
 
 test.describe("@real local detection gate", () => {
     test("leaves a video with server segments alone until the option is turned off", async ({

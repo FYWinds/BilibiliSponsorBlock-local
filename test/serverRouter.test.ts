@@ -842,4 +842,83 @@ describe("ServerRouter", () => {
             {}
         );
     });
+
+    test("switches the active node immediately when a healthy mirror is promoted to primary", async () => {
+        const addresses = [PRIMARY, MIRROR, SECOND_MIRROR];
+        const router = createRouter(addresses);
+        expect((await router.getStatus()).activeAddress).toBe(PRIMARY);
+
+        addresses.splice(0, addresses.length, MIRROR, PRIMARY, SECOND_MIRROR);
+        const status = await router.getStatus();
+        expect(status.activeAddress).toBe(MIRROR);
+        expect(status.nodes[0]).toMatchObject({
+            address: MIRROR,
+            active: true,
+            healthState: "available",
+        });
+
+        executeRequest.mockResolvedValueOnce(response(200));
+        await expect(router.request("GET", HASH_ENDPOINT)).resolves.toEqual(response(200));
+        expect(executeRequest).toHaveBeenCalledTimes(1);
+        expect(executeRequest.mock.calls[0][1]).toBe(MIRROR + HASH_ENDPOINT);
+    });
+
+    test("clears stale circuit state when a previously open mirror is promoted to primary", async () => {
+        const addresses = [PRIMARY, MIRROR, SECOND_MIRROR];
+        const router = createRouter(addresses);
+        expect((await router.getStatus()).activeAddress).toBe(PRIMARY);
+
+        executeRequest.mockResolvedValueOnce(response(503));
+        const openStatus = await router.probe(MIRROR);
+        expect(openStatus.activeAddress).toBe(PRIMARY);
+        expect(openStatus.nodes.find((node) => node.address === MIRROR)?.healthState).toBe("open");
+
+        addresses.splice(0, addresses.length, MIRROR, PRIMARY, SECOND_MIRROR);
+        const promotedStatus = await router.getStatus();
+        expect(promotedStatus.activeAddress).toBe(MIRROR);
+        expect(promotedStatus.nodes[0]).toMatchObject({
+            address: MIRROR,
+            active: true,
+            healthState: "available",
+            openUntil: 0,
+        });
+
+        executeRequest.mockResolvedValueOnce(response(200, "OK"));
+        const probedStatus = await router.probe(MIRROR);
+        expect(probedStatus.activeAddress).toBe(MIRROR);
+        expect(probedStatus.nodes[0]).toMatchObject({
+            address: MIRROR,
+            active: true,
+            healthState: "available",
+        });
+    });
+
+    test("fails over again if a newly promoted primary fails its probe", async () => {
+        const addresses = [PRIMARY, MIRROR, SECOND_MIRROR];
+        const router = createRouter(addresses);
+        expect((await router.getStatus()).activeAddress).toBe(PRIMARY);
+
+        addresses.splice(0, addresses.length, MIRROR, PRIMARY, SECOND_MIRROR);
+        executeRequest.mockResolvedValueOnce(response(503));
+        const probedStatus = await router.probe(MIRROR);
+        expect(probedStatus.activeAddress).toBe(PRIMARY);
+        expect(probedStatus.nodes[0]).toMatchObject({
+            address: MIRROR,
+            active: false,
+            healthState: "open",
+        });
+        expect(probedStatus.nodes[1]).toMatchObject({
+            address: PRIMARY,
+            active: true,
+            healthState: "available",
+        });
+
+        const nextStatus = await router.getStatus();
+        expect(nextStatus.activeAddress).toBe(PRIMARY);
+        expect(nextStatus.nodes[0]).toMatchObject({
+            address: MIRROR,
+            active: false,
+            healthState: "open",
+        });
+    });
 });

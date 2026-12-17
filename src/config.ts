@@ -18,7 +18,6 @@ import {
 import { Keybind, ProtoConfig, SyncStorageError, keybindEquals } from "./config/config";
 import { migrateServerPreferences, normalizeServerPreferences, ServerPreferences, OfficialServers } from "./config/officialServers";
 import type { ServerNodeMetadata } from "./config/serverImport";
-import { migrateSkipRulesRollout, SkipRulesRollout, SkipRulesNotice } from "./config/skipRulesRollout";
 import { migrateCategorySelections } from "./config/categoryConfig";
 import { getCategoryList } from "./config/categoryGroups";
 import { decodeBarColors, encodeBarColors, decodeDynamicSponsorColors, encodeDynamicSponsorColors, RuntimeColors } from "./config/categoryColors";
@@ -60,9 +59,6 @@ interface SBConfig {
     showTimeWithSkips: boolean;
     disableSkipping: boolean;
     enableSpeedUp: boolean;
-    skipEngineMode: "legacy" | "shadow" | "rules";
-    skipRulesRollout: SkipRulesRollout;
-    skipRulesNotice: SkipRulesNotice;
     previewIncludeOtherSegments: boolean;
     skipResumeAction: 'continue' | 'manual';
     speedUpResumeAction: 'continue' | 'manual';
@@ -102,7 +98,6 @@ interface SBConfig {
     hideSkipButtonPlayerControls: boolean;
     hideDiscordLaunches: number;
     hideDiscordLink: boolean;
-    invidiousInstances: string[];
     serverAddress: string;
     mirrorServerAddresses: string[];
     serverPreferences: ServerPreferences;
@@ -133,13 +128,13 @@ interface SBConfig {
     showShortcutPopover: boolean;
     showCategoryWithoutPermission: boolean;
     showSegmentNameInChapterBar: boolean;
-    useVirtualTime: boolean;
     skipOnSeekToSegment: boolean;
     showSegmentFailedToFetchWarning: boolean;
     allowScrollingToEdit: boolean;
     showPreviewYoutubeButton: boolean;
     showPortVideoButton: boolean;
     cleanPopup: boolean;
+    hideSegmentCreationInPopup: boolean;
     enableCache: boolean;
     lifecycleDebug: boolean;
     language: LanguageSetting;
@@ -229,6 +224,8 @@ interface SBStorage {
     uploaderSkipRules: UploaderSkipRule[];
     extensionUpdate: ExtensionUpdateState;
     contributionCalendarNewDismissed: boolean;
+    /** Year whose review banner the user has dismissed or opened. */
+    wrappedDismissedYear: number;
     officialServers: OfficialServers | null;
     serverMetadata: Record<string, ServerNodeMetadata>;
     /* VideoID prefixes to UUID prefixes */
@@ -292,8 +289,6 @@ class ConfigClass extends ProtoConfig<SBConfig, SBStorage> {
             skipCount: this.config.skipCount,
             sponsorTimesContributed: this.config.sponsorTimesContributed,
         };
-        // Resolve the engine default before persisting it as part of the reset.
-        migrateSkipRulesRollout(defaults, new Set());
         this.writeSyncValues(this.syncStorageValues(defaults));
 
         chrome.storage.local.set({
@@ -303,7 +298,6 @@ class ConfigClass extends ProtoConfig<SBConfig, SBStorage> {
 }
 
 function migrateOldSyncFormats(config: SBConfig, initialSyncKeys: ReadonlySet<string>) {
-    migrateSkipRulesRollout(config, initialSyncKeys);
     migrateCategorySelections(config, getCategoryList());
     // Unbind key if it matches a previous one set by the user (should be ordered oldest to newest)
     const keybinds = ["skipKeybind", "startSponsorKeybind", "submitKeybind"];
@@ -328,6 +322,11 @@ function migrateOldSyncFormats(config: SBConfig, initialSyncKeys: ReadonlySet<st
         config.serverPreferences = migrateServerPreferences(
             config.serverAddress, config.mirrorServerAddresses, initialSyncKeys.has("mirrorServerAddresses")
         );
+    }
+
+    // Remove retired skip engine and rollout keys from existing sync profiles.
+    for (const retiredKey of ["skipEngineMode", "skipRulesRollout", "skipRulesNotice", "useVirtualTime"]) {
+        if (initialSyncKeys.has(retiredKey)) delete config[retiredKey];
     }
 
     // "danmakuRegexPattern" 在 0.6.0 版本中被移除，
@@ -461,9 +460,6 @@ const syncDefaults = {
     showTimeWithSkips: true,
     disableSkipping: false,
     enableSpeedUp: false,
-    skipEngineMode: "legacy" as const,
-    skipRulesRollout: "pending" as SkipRulesRollout,
-    skipRulesNotice: "unseen" as SkipRulesNotice,
     previewIncludeOtherSegments: false,
     skipResumeAction: 'continue' as const,
     speedUpResumeAction: 'continue' as const,
@@ -505,7 +501,6 @@ const syncDefaults = {
     hideSkipButtonPlayerControls: false,
     hideDiscordLaunches: 0,
     hideDiscordLink: false,
-    invidiousInstances: ["invidious.snopyta.org"], // leave as default
     serverAddress: CompileConfig.serverAddress,
     mirrorServerAddresses: CompileConfig.mirrorServerAddresses,
     serverPreferences: { migratedFrom: "0.16.0" as const, primary: null, followOfficial: true, excludedIds: [], added: [] },
@@ -531,13 +526,13 @@ const syncDefaults = {
     showShortcutPopover: true,
     showCategoryWithoutPermission: false,
     showSegmentNameInChapterBar: true,
-    useVirtualTime: true,
     skipOnSeekToSegment: false,
     showSegmentFailedToFetchWarning: true,
     allowScrollingToEdit: true,
     showPreviewYoutubeButton: true,
     showPortVideoButton: true,
     cleanPopup: false,
+    hideSegmentCreationInPopup: false,
     enableCache: true,
     lifecycleDebug: false,
     language: "auto" as LanguageSetting,
@@ -769,6 +764,7 @@ const localDefaults = {
     uploaderSkipRules: [] as UploaderSkipRule[],
     extensionUpdate: { lastCheck: 0, status: "never", release: null } as ExtensionUpdateState,
     contributionCalendarNewDismissed: false,
+    wrappedDismissedYear: 0,
     officialServers: null,
     serverMetadata: {} as Record<string, ServerNodeMetadata>,
     downvotedSegments: {},

@@ -1,4 +1,3 @@
-import { toggleRuleEngine } from './support/ruleEngine';
 import type { Page, Worker } from "@playwright/test";
 import path from "path";
 import { expect, test } from "./fixtures/extension";
@@ -62,27 +61,23 @@ test("disables skipping after seeking by default and preserves an enabled prefer
     extensionId, extensionPage, extensionServiceWorker,
 }) => {
     await openOptions(extensionPage, extensionId);
-    await expect(extensionPage.locator("#skipOnSeekToSegment")).not.toBeChecked();
+    await expect(extensionPage.locator('[data-rule-setting="skipOnSeekToSegment"]')).toHaveValue("false");
 
     await writeSyncStorage(extensionServiceWorker, { skipOnSeekToSegment: true });
     await extensionPage.reload();
-    await expect(extensionPage.locator("#skipOnSeekToSegment")).toBeChecked();
+    await expect(extensionPage.locator('[data-rule-setting="skipOnSeekToSegment"]')).toHaveValue("true");
     await expectSyncStorage(extensionServiceWorker, "skipOnSeekToSegment", true);
 });
 
-for (const mode of ["legacy", "rules"]) {
-test(`customizes the skip sound in ${mode} settings only while audio notifications are enabled`, async ({
+test(`customizes the skip sound in card settings only while audio notifications are enabled`, async ({
     extensionId, extensionPage, extensionServiceWorker,
 }) => {
     await openOptions(extensionPage, extensionId);
 
-    if (mode === "rules") {
-        await toggleRuleEngine(extensionPage);
-        await extensionPage.locator('#rules-tab-cards').click();
-    }
+    await extensionPage.locator('#rules-tab-cards').click();
     const block = extensionPage.locator("[data-type='custom-skip-sound']");
     await expect(block).toHaveCount(1);
-    await expect(extensionPage.locator(mode === "rules" ? '#rules-panel-cards [data-type="custom-skip-sound"]' : '#classic-behavior [data-type="custom-skip-sound"]')).toHaveCount(1);
+    await expect(extensionPage.locator('#rules-panel-cards [data-type="custom-skip-sound"]')).toHaveCount(1);
     const status = block.locator(".custom-sound-status");
     const playButton = block.locator(".custom-sound-play");
     const fileInput = block.locator(".custom-sound-file-input");
@@ -144,9 +139,8 @@ test(`customizes the skip sound in ${mode} settings only while audio notificatio
     await expect(fade).toHaveValue('50');
     await extensionServiceWorker.evaluate(async () => { const { customSkipSound } = await chrome.storage.local.get('customSkipSound'); await chrome.storage.local.set({ customSkipSound: { ...customSkipSound, name: 'other-window.wav' } }); });
     await expect(status).toContainText('other-window.wav');
-    // Moving between classic and rules keeps the original controls and their saved values.
-    await toggleRuleEngine(extensionPage);
-    if (mode === 'legacy') await extensionPage.locator('#rules-tab-cards').click();
+    await extensionPage.locator('#rules-tab-segments').click();
+    await extensionPage.locator('#rules-tab-cards').click();
     await expect(block).toBeVisible();
     await expect(block).toHaveCount(1);
     await expect(slider).toHaveValue('60');
@@ -159,7 +153,6 @@ test(`customizes the skip sound in ${mode} settings only while audio notificatio
     await expect(volumeBlock).toBeHidden();
     await expect(fade).toBeHidden();
 });
-}
 
 test("persists common interface toggles, numeric values, and selectors", async ({
     extensionId,
@@ -172,9 +165,12 @@ test("persists common interface toggles, numeric values, and selectors", async (
     await expect(extensionPage.locator("html")).toHaveAttribute("data-theme", "light");
     await expectSyncStorage(extensionServiceWorker, "darkMode", false);
 
-    const durationInput = extensionPage.locator("[data-sync='skipNoticeDuration'] input");
+    await extensionPage.locator('[data-for="behavior"]').click();
+    await extensionPage.locator('#rules-tab-cards').click();
+    const durationInput = extensionPage.locator("[data-rule-setting='skipNoticeDuration']");
     await durationInput.fill("8");
-    await expectSyncStorage(extensionServiceWorker, "skipNoticeDuration", "8");
+    await durationInput.blur();
+    await expectSyncStorage(extensionServiceWorker, "skipNoticeDuration", 8);
 
     await extensionPage.locator("#noticeCollapse").selectOption("all");
     await extensionPage.locator("#noticeFade").selectOption("all");
@@ -620,7 +616,6 @@ test("removes individual channels and clears the whitelist", async ({
 
 test('persists independent rule-engine resume preferences', async ({ extensionId, extensionPage, extensionServiceWorker }) => {
     await openOptions(extensionPage, extensionId);
-    await toggleRuleEngine(extensionPage);
     await expect(extensionPage.locator('[data-rule-setting="skipResumeAction"]')).toHaveValue('continue');
     await expect(extensionPage.locator('[data-rule-setting="speedUpResumeAction"]')).toHaveValue('continue');
     await extensionPage.locator('#rules-tab-matrix').click();
@@ -631,4 +626,165 @@ test('persists independent rule-engine resume preferences', async ({ extensionId
     await extensionPage.reload();
     await expect(extensionPage.locator('[data-rule-setting="skipResumeAction"]')).toHaveValue('manual');
     await expect(extensionPage.locator('[data-rule-setting="speedUpResumeAction"]')).toHaveValue('manual');
+});
+
+test("promotes a mirror to primary and routes subsequent requests to it", async ({
+    extensionContext,
+    extensionId,
+    extensionPage,
+    extensionServiceWorker,
+}) => {
+    const primaryAddress = `${permittedTestServerAddress}/primary`;
+    const firstMirrorAddress = `${permittedTestServerAddress}/mirror-a`;
+    const secondMirrorAddress = `${permittedTestServerAddress}/mirror-b`;
+    const configuredAddresses = [primaryAddress, firstMirrorAddress, secondMirrorAddress];
+    const requestedUserInfoAddresses: string[] = [];
+    let promotedReadyRequests = 0;
+
+    await writeSyncStorage(extensionServiceWorker, {
+        serverPreferences: {
+            migratedFrom: "0.16.0",
+            primary: primaryAddress,
+            followOfficial: false,
+            excludedIds: [],
+            added: [firstMirrorAddress, secondMirrorAddress],
+        },
+    });
+
+    for (const address of configuredAddresses) {
+        await extensionContext.route(`${address}/api/ready`, async (route) => {
+            if (address === firstMirrorAddress) promotedReadyRequests += 1;
+            await route.fulfill({ status: 200, body: "OK" });
+        });
+        await extensionContext.route(`${address}/api/userInfo**`, async (route) => {
+            requestedUserInfoAddresses.push(address);
+            await route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({ userName: "promoted" }),
+            });
+        });
+    }
+
+    await openOptions(extensionPage, extensionId, "#advanced");
+
+    const primaryRow = extensionPage.locator("#primaryServerRow");
+    const mirrorRows = extensionPage.locator(".server-node-row");
+
+    await expect(primaryRow.locator(".server-address-input")).toHaveValue(primaryAddress);
+    await expect(primaryRow).toHaveClass(/active/);
+
+    await extensionPage.locator("#serverMirrorToggle").click();
+    await expect(mirrorRows).toHaveCount(2);
+
+    await mirrorRows
+        .filter({ hasText: firstMirrorAddress })
+        .locator('[data-server-action="promote"]')
+        .click();
+
+    await expect.poll(() => promotedReadyRequests).toBeGreaterThanOrEqual(1);
+    await expect(primaryRow.locator(".server-address-input")).toHaveValue(firstMirrorAddress);
+    await expect(primaryRow).toHaveClass(/active/);
+    await expect(primaryRow).toHaveClass(/available/);
+    await expect(primaryRow).toHaveCSS("border-left-color", "rgb(62, 207, 142)");
+    await expect(primaryRow).toHaveCSS("animation-name", activeServerAnimationName);
+
+    await expect(mirrorRows).toHaveCount(2);
+    await expect(mirrorRows.filter({ hasText: firstMirrorAddress })).toHaveCount(0);
+    await expect(mirrorRows.filter({ hasText: primaryAddress })).toHaveCount(1);
+    await expect(mirrorRows.filter({ hasText: secondMirrorAddress })).toHaveCount(1);
+    await expect(extensionPage.locator(".server-node-row.active")).toHaveCount(0);
+
+    const response = await extensionPage.evaluate(
+        () =>
+            new Promise<{ status: number }>((resolve) => {
+                chrome.runtime.sendMessage(
+                    {
+                        message: "sendRequest",
+                        type: "GET",
+                        endpoint: "/api/userInfo",
+                        data: {},
+                        headers: {},
+                    },
+                    resolve
+                );
+            })
+    );
+
+    expect(response.status).toBe(200);
+    expect(requestedUserInfoAddresses).toEqual([firstMirrorAddress]);
+});
+
+test("imports /api/mirror/nodes and sorts audited mirrors ahead of community mirrors", async ({
+    extensionContext,
+    extensionId,
+    extensionPage,
+    extensionServiceWorker,
+}) => {
+    const primaryAddress = `${permittedTestServerAddress}/primary`;
+    const auditedMirrorAddress = `${permittedTestServerAddress}/z-audited`;
+    const communityMirrorAddress = `${permittedTestServerAddress}/a-community`;
+    const feedUrl = `${permittedTestServerAddress}/api/mirror/nodes`;
+
+    await writeSyncStorage(extensionServiceWorker, {
+        serverPreferences: {
+            migratedFrom: "0.16.0",
+            primary: primaryAddress,
+            followOfficial: false,
+            excludedIds: [],
+            added: [communityMirrorAddress],
+        },
+    });
+
+    await extensionContext.route(feedUrl, async (route) => {
+        await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({
+                nodes: [
+                    { url: primaryAddress, type: "primary", name: "主站", online: true, ready: true },
+                    { url: `${permittedTestServerAddress}/offline`, type: "mirror", name: "Offline", online: false, ready: true },
+                    { url: auditedMirrorAddress, type: "mirror", name: "Audited Mirror", online: true, ready: true },
+                ],
+            }),
+        });
+    });
+
+    for (const addr of [primaryAddress, auditedMirrorAddress, communityMirrorAddress]) {
+        await extensionContext.route(`${addr}/api/ready`, async (route) => {
+            await route.fulfill({ status: 200, body: "OK" });
+        });
+    }
+
+    await openOptions(extensionPage, extensionId, "#advanced");
+
+    // Verify recommend modal opens & closes cleanly
+    await extensionPage.locator("#serverImportRecommendButton").click();
+    await expect(extensionPage.locator("#serverRecommendModal")).toBeVisible();
+    await extensionPage.locator("#serverRecommendCloseButton").click();
+    await expect(extensionPage.locator("#serverRecommendModal")).toBeHidden();
+
+    // Verify /api/mirror/nodes URL import filters offline nodes and marks audited mirrors
+    await extensionPage.locator("#serverImportInput").fill(feedUrl);
+    await extensionPage.locator("#serverImportButton").click();
+
+    const preview = extensionPage.locator("#serverImportPreview");
+    await expect(preview).toBeVisible();
+    await expect(preview.locator(".server-import-preview-item")).toHaveCount(2);
+    await expect(preview.locator(".server-node-badge.audited")).toHaveText("有审镜像");
+
+    await extensionPage.locator("#serverImportApplyButton").click();
+    await expect(preview).toBeHidden();
+
+    // Add a community mirror and check audited mirror appears before community mirror
+    await expect(extensionPage.locator("#serverMirrorToggle")).toHaveAttribute("aria-expanded", "true");
+    await extensionPage.locator(".server-new-address").fill(communityMirrorAddress);
+    await extensionPage.locator(".server-add-button").click();
+
+    const mirrorRows = extensionPage.locator(".server-node-row");
+    await expect(mirrorRows).toHaveCount(2);
+    await expect(mirrorRows.nth(0)).toHaveAttribute("data-server-address", auditedMirrorAddress);
+    await expect(mirrorRows.nth(0).locator(".server-node-badge.audited")).toHaveText("有审镜像");
+    await expect(mirrorRows.nth(1)).toHaveAttribute("data-server-address", communityMirrorAddress);
+    await expect(mirrorRows.nth(1).locator(".server-node-badge").first()).toHaveText("自定义镜像");
 });

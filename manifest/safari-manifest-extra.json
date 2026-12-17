@@ -1,5 +1,9 @@
 {
   "manifest_version": 2,
+  "icons": {
+    "512": "icons/IconSponsorBlocker512px.png",
+    "1024": "icons/IconSponsorBlocker1024px.png"
+  },
   "permissions": [
     "storage",
     "alarms",
@@ -95,21 +99,16 @@
     "icons/pencil.svg",
     "icons/check.svg",
     "icons/check-smaller.svg",
-    "icons/upvote.png",
-    "icons/downvote.png",
     "icons/thumbs_down.svg",
     "icons/thumbs_down_locked.svg",
     "icons/thumbs_up.svg",
     "icons/help.svg",
-    "icons/report.png",
     "icons/close.png",
     "icons/skipIcon.svg",
-    "icons/refresh.svg",
     "icons/beep.ogg",
     "icons/pause.svg",
     "icons/stop.svg",
     "icons/skip.svg",
-    "icons/heart.svg",
     "icons/visible.svg",
     "icons/not_visible.svg",
     "icons/sort.svg",

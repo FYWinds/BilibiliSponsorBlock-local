@@ -1,4 +1,4 @@
-import { BVID, NewVideoID, YTID } from "../types";
+import { BVID, NewVideoID } from "../types";
 import { BILI_DOMAINS } from "./constants";
 import {
     getBvidFromAidFromWindow,
@@ -7,8 +7,18 @@ import {
     getVideoInfoFromWindowOnplayerManifest,
 } from "./injectedScriptMessageUtils";
 import { CalculateAvidToBvid } from "./bvidAvidUtils";
+import {
+    matchesVideoInfoQuery,
+    parseBvidAndCidFromVideoId,
+    parseVideoTargetFromUrl,
+    VideoInfoQuery,
+} from "./videoIdUtils";
 
-export async function getBilibiliVideoID(url?: string): Promise<NewVideoID | null> {
+export interface VideoIDLookupOptions {
+    excludeVideoID?: NewVideoID | null;
+}
+
+export async function getBilibiliVideoID(url?: string, options?: VideoIDLookupOptions): Promise<NewVideoID | null> {
     url ||= document?.URL;
 
     if (
@@ -19,17 +29,33 @@ export async function getBilibiliVideoID(url?: string): Promise<NewVideoID | nul
         //漏网之鱼
         /www\.bilibili\.com.*((BV1[a-zA-Z0-9]{9})|(av\d+)|((ss\d+)|(ep\d+)))/.test(url)
     ) {
-        const windowID = await getVideoIDFromWindow();
-        if (windowID) {
+        const target = parseVideoTargetFromUrl(url, window?.location?.origin || "https://www.bilibili.com");
+        const query: VideoInfoQuery = {
+            expectedBvid: target.bvid,
+            expectedPage: target.page,
+            hasExplicitPage: target.hasExplicitPage,
+            excludeVideoID: options?.excludeVideoID ?? null,
+        };
+        const isValidResult = (id: NewVideoID | null): id is NewVideoID => {
+            if (!id) return false;
+            const { bvId, cid } = parseBvidAndCidFromVideoId(id);
+            return matchesVideoInfoQuery({ bvid: bvId, cid, p: target.page }, query);
+        };
+
+        const windowID = await getVideoIDFromWindow(query);
+        if (isValidResult(windowID)) {
             return windowID;
         }
 
-        const videoInfoID = await getVideoIDFromPlayerManifest();
-        if (videoInfoID) {
+        const videoInfoID = await getVideoIDFromPlayerManifest(query);
+        if (isValidResult(videoInfoID)) {
             return videoInfoID;
         }
 
-        return await getVideoIDFromURL(url);
+        const urlID = await getVideoIDFromURL(url);
+        if (isValidResult(urlID)) {
+            return urlID;
+        }
     }
 
     return null;
@@ -37,14 +63,15 @@ export async function getBilibiliVideoID(url?: string): Promise<NewVideoID | nul
 
 /**
  * communicate with the injected script via messages
- * get video info from `window.__INITIAL_SXTATE__` object
+ * get video info from `window.__INITIAL_STATE__` object
  */
-export function getVideoIDFromWindow(timeout = 200): Promise<NewVideoID | null> {
+export function getVideoIDFromWindow(query?: VideoInfoQuery, timeout = 200): Promise<NewVideoID | null> {
     return getPropertyFromWindow<NewVideoID>(
         {
             sendType: "getBvID",
             responseType: "returnBvID",
         },
+        query,
         timeout,
     );
 }
@@ -95,9 +122,9 @@ export async function getBvIDFromURL(url: string): Promise<BVID | null> {
     }
 }
 
-export async function getVideoIDFromPlayerManifest(): Promise<NewVideoID | null> {
+export async function getVideoIDFromPlayerManifest(query?: VideoInfoQuery): Promise<NewVideoID | null> {
     let bvid: BVID | null = null;
-    const videoInfo = await getVideoInfoFromWindowOnplayerManifest();
+    const videoInfo = await getVideoInfoFromWindowOnplayerManifest(query);
     if (!videoInfo) {
         return null;
     }
@@ -107,10 +134,13 @@ export async function getVideoIDFromPlayerManifest(): Promise<NewVideoID | null>
     } else {
         bvid = videoInfo.bvid;
     }
-    if (!bvid) return null;
+    if (!bvid || videoInfo.cid == null || String(videoInfo.cid) === "") return null;
 
-    const cid = videoInfo.cid ?? "";
-    return (bvid + "+" + cid) as NewVideoID;
+    if (query && !matchesVideoInfoQuery({ bvid, cid: videoInfo.cid, p: videoInfo.p }, query)) {
+        return null;
+    }
+
+    return (bvid + "+" + videoInfo.cid) as NewVideoID;
 }
 
 export async function getVideoIDFromURL(url: string): Promise<NewVideoID | null> {
@@ -155,9 +185,12 @@ export async function getVideoIDFromURL(url: string): Promise<NewVideoID | null>
             bvid = urlObject.searchParams.get("bvid") as BVID;
         }
 
-        // Return combined ID if bvid was found
+        // Return combined ID if bvid and cid were found
         if (bvid) {
-            const cid = (await getCidFromBvidAndPageFromWindow(bvid, page)) ?? "";
+            const cid = await getCidFromBvidAndPageFromWindow(bvid, page);
+            if (!cid) {
+                return null;
+            }
             return (bvid + "+" + cid) as NewVideoID;
         }
     }
@@ -165,67 +198,4 @@ export async function getVideoIDFromURL(url: string): Promise<NewVideoID | null>
     return null;
 }
 
-/**
- * Validates and sanitizes a YouTube video ID.
- */
-const idRegex = new RegExp(/([0-9A-Za-z_-]{11})/); // group to always be index 1
-const exclusiveIdegex = new RegExp(`^${idRegex.source}$`);
-// match /c/, /channel/, /@channel, full UUIDs
-const negativeRegex = new RegExp(/(\/(channel|c)\/.+)|(\/@.+)|([a-f0-9]{64,65})|(youtube\.com\/clip\/)/);
-const urlRegex = new RegExp(`(?:v=|/|youtu.be/)${idRegex.source}(?:|/|[?&]t=\\d+s?)>?(?:\\s|$)`);
-
-export function validateYoutubeID(id: string): boolean {
-    return exclusiveIdegex.test(id);
-}
-
-export function parseYoutubeID(rawId: string): YTID | null {
-    // first decode URI
-    rawId = decodeURIComponent(rawId);
-    // strict matching
-    const strictMatch = rawId.match(exclusiveIdegex)?.[1];
-    const urlMatch = rawId.match(urlRegex)?.[1];
-
-    const regexMatch = strictMatch
-        ? (strictMatch as YTID)
-        : negativeRegex.test(rawId)
-          ? null
-          : urlMatch
-            ? (urlMatch as YTID)
-            : null;
-
-    return regexMatch ? regexMatch : parseYouTubeVideoIDFromURL(rawId);
-}
-
-export function parseYouTubeVideoIDFromURL(url: string): YTID | null {
-    if (url.startsWith("https://www.youtube.com/tv#/")) url = url.replace("#", "");
-    if (url.startsWith("https://www.youtube.com/tv?")) url = url.replace(/\?[^#]+#/, "");
-
-    // Attempt to parse url
-    let urlObject: URL | null = null;
-    try {
-        urlObject = new URL(url);
-    } catch (e) {
-        return null;
-    }
-
-    // Get ID from searchParam
-    if (
-        (urlObject.searchParams.has("v") && ["/watch", "/watch/"].includes(urlObject.pathname)) ||
-        urlObject.pathname.startsWith("/tv/watch")
-    ) {
-        const id = urlObject.searchParams.get("v");
-        return id?.length == 11 ? (id as YTID) : null;
-    } else if (urlObject.pathname.startsWith("/embed/") || urlObject.pathname.startsWith("/shorts/")) {
-        try {
-            const id = urlObject.pathname.split("/")[2];
-            if (id?.length >= 11) {
-                return id.slice(0, 11) as YTID;
-            }
-        } catch (e) {
-            console.error("[SB] Video ID not valid for " + url);
-            return null;
-        }
-    }
-
-    return null;
-}
+export { validateYoutubeID, parseYoutubeID, parseYouTubeVideoIDFromURL } from "./parseYoutubeID";

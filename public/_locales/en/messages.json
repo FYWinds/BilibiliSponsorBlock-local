@@ -110,6 +110,9 @@
     "extensionUpdateCheck": {
         "message": "Check now"
     },
+    "extensionUpdateOpenStore": {
+        "message": "Open Firefox Add-ons"
+    },
     "extensionUpdateDownload": {
         "message": "Open release / download"
     },
@@ -546,9 +549,6 @@
         "message": "Jumped to {0}",
         "description": "Used for skipping to things (Skipped to Highlight)"
     },
-    "disableAutoSkip": {
-        "message": "Disable Auto-Skip"
-    },
     "enableAutoSkip": {
         "message": "Enable Auto-Skip"
     },
@@ -681,12 +681,6 @@
     "enableSkipOnSeekToSegment": {
         "message": "Still Skip When Seeking Into the Middle of a Segment"
     },
-    "whatSkipOnSeekToSegment": {
-        "message": "When enabled, if you use arrow keys to seek past the start of a sponsor segment and land in the middle of it, the extension will still auto-skip the segment."
-    },
-    "optionSectionSkipNotice": {
-        "message": "Skip Notice"
-    },
     "optionSectionPlayerAndButtons": {
         "message": "Player and Buttons"
     },
@@ -705,14 +699,8 @@
     "skipNoticeDurationBefore": {
         "message": "\"Skip Notice\" advance display time (seconds):"
     },
-    "skipNoticeDurationBeforeDescription": {
-        "message": "How early to display the notice reminding you to skip an upcoming segment."
-    },
     "skipNoticeDuration": {
         "message": "\"Skip Notice\" display duration after skip or reminder (seconds):"
-    },
-    "skipNoticeDurationDescription": {
-        "message": "How long the notice stays visible after you skip a segment or are reminded to skip, giving you time to vote or skip/unskip.\nNotices for manually skipped segments may stay visible longer."
     },
     "shortCheck": {
         "message": "The following submissions are shorter than your minimum duration option. This means they may already have been submitted and were simply ignored by that setting. Are you sure you want to submit?"
@@ -783,13 +771,13 @@
         "message": "No segment server configured yet. Click to go to Settings to import or enter one."
     },
     "serverImportPlaceholder": {
-        "message": "Paste config JSON URL (recommended: https://nkbe.top/bilisponsorblock/servers.v4.json) or paste address/JSON"
+        "message": "Paste config JSON / API URL (e.g. .../api/mirror/nodes) or address/JSON"
     },
     "serverImportAction": {
         "message": "Load / Import"
     },
     "serverImportFetchRecommended": {
-        "message": "Fetch nkbe.top Preset"
+        "message": "Recommended Nodes"
     },
     "serverSpeedtestAction": {
         "message": "Speed Test"
@@ -799,6 +787,73 @@
     },
     "serverImportApply": {
         "message": "Authorize & Apply"
+    },
+    "serverNodeAuditedMirror": {
+        "message": "Audited Mirror"
+    },
+    "serverNodeCommunityMirror": {
+        "message": "Community Mirror"
+    },
+    "serverNodeConfigured": {
+        "message": "Configured"
+    },
+    "serverRecommendModalTitle": {
+        "message": "Recommended Nodes"
+    },
+    "serverRecommendModalDesc": {
+        "message": "Click a source below to fetch nodes on demand (requires host permission). Duplicate URLs are merged automatically."
+    },
+    "serverRecommendSourceOfficial": {
+        "message": "Official Audited Source"
+    },
+    "serverRecommendSourceNkbe": {
+        "message": "NkBe Public Mirror Feed"
+    },
+    "serverRecommendSourceIdle": {
+        "message": "Click to fetch"
+    },
+    "serverRecommendSourceActive": {
+        "message": "Active · Click to turn off"
+    },
+    "serverRecommendSourceLoading": {
+        "message": "Fetching..."
+    },
+    "serverRecommendFetchAll": {
+        "message": "Fetch All & Deduplicate"
+    },
+    "serverRecommendClearAll": {
+        "message": "Clear All Sources"
+    },
+    "serverRecommendEmpty": {
+        "message": "Click a source above to fetch the node list."
+    },
+    "serverRecommendStatsEmpty": {
+        "message": "No nodes fetched yet"
+    },
+    "serverRecommendStatsSummary": {
+        "message": "$COUNT$ nodes",
+        "placeholders": {
+            "count": {
+                "content": "$1"
+            }
+        }
+    },
+    "serverRecommendStatsMerged": {
+        "message": "$COUNT$ duplicates merged",
+        "placeholders": {
+            "count": {
+                "content": "$1"
+            }
+        }
+    },
+    "serverImportModeLabel": {
+        "message": "Apply mode:"
+    },
+    "serverImportModeMerge": {
+        "message": "Append & Merge"
+    },
+    "serverImportModeOverwrite": {
+        "message": "Overwrite Current"
     },
     "serverImportInvalid": {
         "message": "Unrecognized server config format. Please check if the link or address is valid."
@@ -1375,14 +1430,8 @@
     "enableSpeedUp": {
         "message": "Speed up instead of skipping"
     },
-    "whatEnableSpeedUp": {
-        "message": "When enabled, auto-skipped segments are played at the configured speed instead of being skipped immediately, allowing you to skim through them without missing anything."
-    },
     "speedUpPlaybackRate": {
         "message": "Speed-up Playback Rate"
-    },
-    "speedUpPlaybackRateDescription": {
-        "message": "Sets the playback speed for fast-forwarding segments (2x–16x). For example, 3x plays sponsor segments at 3x speed and restores normal speed afterward. If your current speed matches the configured rate, it multiplies (e.g., 2x current + 2x setting = 4x). Seeking or manually changing playback speed exits fast-forward immediately."
     },
     "downvoteDescription": {
         "message": "Incorrect/Wrong Time"
@@ -1686,6 +1735,12 @@
     },
     "cleanPopup": {
         "message": "Simplify popup content"
+    },
+    "hideSegmentCreationInPopup": {
+        "message": "Hide segment recording in the popup"
+    },
+    "hideSegmentCreationInPopupDescription": {
+        "message": "Only hides the record/submit box in the toolbar popup. Keyboard shortcuts and the player buttons still work."
     },
     "syncDisabledWarning": {
         "message": "Warning: Extension storage has been disabled in your browser. Settings will not be saved if you try saving them."
@@ -2005,21 +2060,6 @@
     "rules_title": {
         "message": "Segment Rules Engine"
     },
-    "rules_enableLegacy": {
-        "message": "Enable Legacy Segment Rules Engine"
-    },
-    "rules_enableLegacyDescription": {
-        "message": "When on, uses legacy segment handling logic and settings page; when off, uses the new engine. Existing settings are preserved."
-    },
-    "rules_inactive": {
-        "message": "Rules engine is inactive. Settings below are still saved, and the matrix and simulator preview behavior when enabled."
-    },
-    "rules_shadow": {
-        "message": "Shadow mode active; not controlling video playback."
-    },
-    "rules_active": {
-        "message": "Active"
-    },
     "rules_tab_segments": {
         "message": "Segment Settings"
     },
@@ -2033,7 +2073,7 @@
         "message": "Rules Reference"
     },
     "rules_segmentDescription": {
-        "message": "Configure handling and seekbar colors for each category. These settings are preserved when switching engines."
+        "message": "Configure handling and seekbar colors for each category."
     },
     "rules_previewSwitch": {
         "message": "Show advance notice popup"
@@ -3847,5 +3887,95 @@
     },
     "localDetectModelBaseUrlInvalid": {
         "message": "The URL must start with http:// or https://"
+    },
+    "wrappedPageTitle": {
+        "message": "$1 Year in Review · BiliFlashDrop"
+    },
+    "wrappedHeading": {
+        "message": "Your $1 in skips"
+    },
+    "wrappedGreeting": {
+        "message": "$1, thanks for marking segments for everyone this year."
+    },
+    "wrappedGreetingAnonymous": {
+        "message": "Thanks for marking segments for everyone this year."
+    },
+    "wrappedYearLabel": {
+        "message": "Year"
+    },
+    "wrappedSubmissions": {
+        "message": "Segments submitted"
+    },
+    "wrappedVideos": {
+        "message": "Videos covered"
+    },
+    "wrappedSkips": {
+        "message": "Times skipped"
+    },
+    "wrappedSaved": {
+        "message": "Time saved for viewers"
+    },
+    "wrappedSavedHint": {
+        "message": "Skips of segments you submitted this year, to date"
+    },
+    "wrappedMonthsTitle": {
+        "message": "Submissions by month"
+    },
+    "wrappedMonth": {
+        "message": "M$1"
+    },
+    "wrappedBusiestDay": {
+        "message": "Busiest day: $1, with $2 segments"
+    },
+    "wrappedFirstSubmission": {
+        "message": "First submission of the year: $1"
+    },
+    "wrappedCategoriesTitle": {
+        "message": "What you marked most"
+    },
+    "wrappedTopVideosTitle": {
+        "message": "Most skipped videos"
+    },
+    "wrappedVideoSkips": {
+        "message": "Skipped $1 times"
+    },
+    "wrappedUntitled": {
+        "message": "(No title yet)"
+    },
+    "wrappedFastestTitle": {
+        "message": "Your fastest submission"
+    },
+    "wrappedFastestText": {
+        "message": "Marked $1 after the video was published"
+    },
+    "wrappedEmptyTitle": {
+        "message": "No segments submitted this year"
+    },
+    "wrappedEmptyText": {
+        "message": "Next time you spot a sponsor or an intro, mark it to help the next viewer."
+    },
+    "wrappedNoUser": {
+        "message": "No user ID yet. Come back after submitting a segment."
+    },
+    "wrappedLoadFailed": {
+        "message": "Could not load the review. The server may not support it yet."
+    },
+    "wrappedRetry": {
+        "message": "Retry"
+    },
+    "wrappedLoading": {
+        "message": "Building your review…"
+    },
+    "wrappedFooter": {
+        "message": "Offered from 31 December until the Spring Festival holiday ends · Taipei time"
+    },
+    "wrappedBannerTitle": {
+        "message": "Your $1 Year in Review is here"
+    },
+    "wrappedBannerText": {
+        "message": "See how much you helped everyone skip"
+    },
+    "wrappedBannerDismiss": {
+        "message": "Dismiss the Year in Review banner"
     }
 }

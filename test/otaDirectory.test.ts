@@ -1,5 +1,5 @@
 /** @jest-environment node */
-import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "fs";
+import fs, { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
 import { validateOtaDirectory } from "../scripts/validate-ota";
@@ -31,17 +31,44 @@ test.each<[number, boolean]>([[28, true], [29, false], [30, false]])(
     }
 );
 
-test("自动发现新 JSON 文件，拒绝符号链接和坏配置", () => {
+test("自动发现新 JSON 文件并拒绝坏配置", () => {
     const directory = mkdtempSync(join(tmpdir(), "ota-validation-"));
     try {
         writeFileSync(join(directory, "otherConfig.json"), JSON.stringify({ schemaVersion: 1, data: { enabled: true } }));
         expect(Object.keys(validateOtaDirectory(directory).configs)).toEqual(["otherConfig"]);
-        symlinkSync(join(directory, "otherConfig.json"), join(directory, "linkedConfig.json"));
-        expect(() => validateOtaDirectory(directory)).toThrow("Invalid OTA file");
-        rmSync(join(directory, "linkedConfig.json"));
         const rules = JSON.parse(readFileSync("ota/sponsorRegex.json", "utf8"));
         rules.data.rules[0].pattern = "(";
         writeFileSync(join(directory, "sponsorRegex.json"), JSON.stringify(rules));
         expect(() => validateOtaDirectory(directory)).toThrow("Invalid sponsor regex");
     } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
+test("拒绝指向有效 JSON 文件的符号链接", () => {
+    const directory = mkdtempSync(join(tmpdir(), "ota-link-"));
+    try {
+        const target = join(directory, "otherConfig.json");
+        const link = join(directory, "linkedConfig.json");
+        const contents = JSON.stringify({ schemaVersion: 1, data: { enabled: true } });
+        writeFileSync(target, contents);
+        try {
+            symlinkSync(target, link, "file");
+        } catch (error) {
+            if (process.platform !== "win32" || (error as NodeJS.ErrnoException).code !== "EPERM") throw error;
+
+            // Windows may deny symlink creation. Supply the metadata lstat would return for the link.
+            writeFileSync(link, contents);
+            const lstat = fs.lstatSync;
+            const linkStat = Object.assign(lstat(link), {
+                isFile: () => false,
+                isSymbolicLink: () => true,
+            });
+            jest.spyOn(fs, "lstatSync").mockImplementation((path, options) =>
+                path === link ? linkStat : lstat(path, options)
+            );
+        }
+        expect(() => validateOtaDirectory(directory)).toThrow("Invalid OTA file: linkedConfig.json");
+    } finally {
+        jest.restoreAllMocks();
+        rmSync(directory, { recursive: true, force: true });
+    }
 });

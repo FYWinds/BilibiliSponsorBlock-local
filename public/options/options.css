@@ -512,7 +512,6 @@ button {
 }
 
 .option-group > div,
-#classic-behavior > div,
 .option-group > div.section > div {
 	min-height: 44px;
 	padding: 14px 0;
@@ -538,7 +537,7 @@ button {
 	margin-top: 18px;
 }
 
-#legacy-notice-settings.hidden + div.section {
+#notice-controls + div.section {
 	margin-top: 16px;
 }
 
@@ -582,7 +581,6 @@ button {
 }
 
 .option-group > div:last-child,
-#classic-behavior > div:last-child,
 .option-group > #keybind-dialog {
 	border-bottom: none;
 }
@@ -752,8 +750,7 @@ div[data-type="keybind-change"] .optionLabel {
 	color: var(--description);
 }
 
-[data-type="toggle"] > .small-description,
-#rule-engine-entry > .small-description {
+[data-type="toggle"] > .small-description {
 	padding-right: 54px;
 }
 
@@ -941,8 +938,17 @@ div[data-type="keybind-change"] .optionLabel {
 	color: var(--server-node-active);
 }
 
+.server-node-badge.audited {
+	color: var(--cyan);
+}
+
 .server-node-badge.community {
 	color: var(--description);
+}
+
+.server-node-badge.configured {
+	border-color: rgba(62, 207, 142, 0.5);
+	color: var(--server-node-available);
 }
 
 .server-node-actions {
@@ -1185,6 +1191,10 @@ div[data-type="keybind-change"] .optionLabel {
 	opacity: 0.55;
 }
 
+.server-import-preview-item.primary-selected {
+	border-color: var(--accent);
+}
+
 .server-import-preview-check {
 	display: flex;
 	align-items: flex-start;
@@ -1224,6 +1234,179 @@ div[data-type="keybind-change"] .optionLabel {
 	display: flex;
 	gap: 8px;
 	align-items: center;
+}
+
+.bsb-dialog-backdrop {
+	position: fixed;
+	inset: 0;
+	z-index: 9999;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 16px;
+	background-color: rgba(0, 0, 0, 0.58);
+}
+
+.bsb-dialog-backdrop[hidden] {
+	display: none;
+}
+
+.bsb-dialog {
+	width: 100%;
+	max-width: 680px;
+	max-height: 86vh;
+	display: flex;
+	flex-direction: column;
+	background-color: var(--dialog-background);
+	border: 1px solid var(--dialog-border);
+	border-radius: 14px;
+	box-shadow: 0 16px 40px rgba(0, 0, 0, 0.38);
+	overflow: hidden;
+}
+
+.bsb-dialog-header {
+	padding: 14px 18px 12px;
+	border-bottom: 1px solid var(--border-color);
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 12px;
+}
+
+.bsb-dialog-title {
+	margin: 0;
+	font-size: 15px;
+	font-weight: 600;
+	color: var(--title);
+}
+
+.bsb-dialog-desc {
+	margin: 3px 0 0;
+	font-size: 12px;
+	color: var(--description);
+}
+
+.bsb-dialog-sources {
+	padding: 12px 18px;
+	border-bottom: 1px solid var(--border-color);
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+
+.bsb-source-row {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 8px;
+}
+
+.bsb-source-btn {
+	text-align: left;
+	padding: 9px 11px;
+	border-radius: 8px;
+	border: 1px solid var(--border-color);
+	background-color: var(--control);
+	color: var(--white);
+	cursor: pointer;
+	font: inherit;
+	transition: border-color 0.15s ease, background-color 0.15s ease;
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+	min-width: 0;
+}
+
+.bsb-source-btn:hover:not(:disabled) {
+	border-color: var(--accent);
+	background-color: var(--control-hover);
+}
+
+.bsb-source-btn:disabled {
+	cursor: default;
+	opacity: 0.7;
+}
+
+.bsb-source-btn.fetched {
+	border-color: var(--server-node-available);
+}
+
+.bsb-source-top {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	font-size: 13px;
+	font-weight: 500;
+}
+
+.bsb-source-status {
+	font-size: 12px;
+	font-weight: 400;
+	color: var(--description);
+	white-space: nowrap;
+}
+
+.bsb-source-btn.fetched .bsb-source-status {
+	color: var(--server-node-available);
+}
+
+.bsb-source-url {
+	font-family: Consolas, "SFMono-Regular", monospace;
+	font-size: 11px;
+	color: var(--description);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.bsb-source-toolbar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	flex-wrap: wrap;
+}
+
+.bsb-dialog-body {
+	flex: 1;
+	overflow-y: auto;
+	padding: 12px 18px;
+}
+
+.bsb-dialog-empty {
+	text-align: center;
+	padding: 18px 0;
+}
+
+.bsb-dialog-footer {
+	padding: 12px 18px;
+	border-top: 1px solid var(--border-color);
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+}
+
+.bsb-apply-mode {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	font-size: 12px;
+	color: var(--description);
+	flex-wrap: wrap;
+}
+
+.bsb-apply-mode label {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	color: var(--white);
+	cursor: pointer;
+}
+
+.bsb-dialog-footer .server-import-preview-actions {
+	margin-left: auto;
 }
 
 @media only screen and (max-width: 800px) {
@@ -1274,6 +1457,10 @@ div[data-type="keybind-change"] .optionLabel {
 	.server-mirror-actions {
 		grid-column: 2;
 		grid-row: 1 / span 2;
+	}
+
+	.bsb-source-row {
+		grid-template-columns: 1fr;
 	}
 }
 
@@ -1342,6 +1529,7 @@ div[data-type="keybind-change"] .optionLabel {
 #communityServerApplyButton,
 #serverImportButton,
 #serverImportApplyButton,
+#serverRecommendApplyButton,
 #change-keybind-buttons .option-button:first-child,
 .text-change-set {
 	background-color: var(--accent);
@@ -1354,6 +1542,7 @@ div[data-type="keybind-change"] .optionLabel {
 #communityServerApplyButton:hover:not(.disabled):not(:disabled),
 #serverImportButton:hover:not(.disabled):not(:disabled),
 #serverImportApplyButton:hover:not(.disabled):not(:disabled),
+#serverRecommendApplyButton:hover:not(.disabled):not(:disabled),
 #change-keybind-buttons .option-button:first-child:hover:not(.disabled):not(:disabled),
 .text-change-set:hover:not(.disabled):not(:disabled) {
 	background-color: var(--accent-hover);

@@ -3,6 +3,7 @@ import { normalizeServerAddress } from "./serverConfig";
 export const SERVER_IMPORT_MAX_BYTES = 64 * 1024;
 export const SERVER_IMPORT_TIMEOUT_MS = 10_000;
 export const COMMUNITY_SERVER_CONFIG_URL = "https://nkbe.top/bilisponsorblock/servers.v4.json";
+export const OFFICIAL_MIRROR_NODES_URL = "https://bsb.prts.cc/api/mirror/nodes";
 
 export type ServerNodeMode = "" | "read-write" | "upstream-first" | "read-only";
 export type ServerCatalogRole = "primary" | "mirror";
@@ -15,6 +16,7 @@ export interface ServerReferenceLatency {
 
 export interface ServerNodeMetadata {
     role?: ServerCatalogRole;
+    audited?: boolean;
     region?: string;
     mode?: ServerNodeMode;
     upstreamUrl?: string;
@@ -50,7 +52,7 @@ export function normalizeImportServerUrl(raw: string): string | null {
         return null;
     }
 
-    return normalizeServerAddress(trimmed);
+    return normalizeServerAddress(`${url.origin}${url.pathname === "/" ? "" : url.pathname}`);
 }
 
 export function isServerConfigUrl(raw: string): string | null {
@@ -71,7 +73,12 @@ export function isServerConfigUrl(raw: string): string | null {
     if (url.username || url.password) {
         return null;
     }
-    if (!url.pathname.toLowerCase().endsWith(".json")) {
+    const lowerPath = url.pathname.replace(/\/+$/, "").toLowerCase();
+    if (
+        !lowerPath.endsWith(".json") &&
+        !lowerPath.endsWith("/api/mirror/nodes") &&
+        !lowerPath.endsWith("/api/mirror/list")
+    ) {
         return null;
     }
 
@@ -121,7 +128,7 @@ function parseCatalogServers(servers: unknown[]): ParsedServerImport | null {
     const primaries: string[] = [];
     const mirrors: string[] = [];
     const metadata: Record<string, ServerNodeMetadata> = {};
-    const seen = new Set<string>();
+    const seen = new Map<string, ServerCatalogRole>();
 
     for (const entry of servers) {
         if (!entry || typeof entry !== "object") return null;
@@ -136,14 +143,11 @@ function parseCatalogServers(servers: unknown[]): ParsedServerImport | null {
         };
         const address = typeof item.url === "string" ? normalizeImportServerUrl(item.url) : null;
         if (!address) return null;
-        if (seen.has(address)) continue;
-        seen.add(address);
 
         const role: ServerCatalogRole = item.role === "primary" ? "primary" : "mirror";
-        if (role === "primary") {
-            primaries.push(address);
-        } else {
-            mirrors.push(address);
+        const prevRole = seen.get(address);
+        if (prevRole !== undefined && !(prevRole === "mirror" && role === "primary")) {
+            continue;
         }
 
         const nodeMeta: ServerNodeMetadata = { role };
@@ -171,6 +175,16 @@ function parseCatalogServers(servers: unknown[]): ParsedServerImport | null {
             nodeMeta.referenceLatency = referenceLatency;
         }
 
+        if (prevRole === "mirror" && role === "primary") {
+            const mirrorIdx = mirrors.indexOf(address);
+            if (mirrorIdx !== -1) mirrors.splice(mirrorIdx, 1);
+            primaries.push(address);
+        } else if (role === "primary") {
+            primaries.push(address);
+        } else {
+            mirrors.push(address);
+        }
+        seen.set(address, role);
         metadata[address] = nodeMeta;
     }
 
@@ -181,6 +195,164 @@ function parseCatalogServers(servers: unknown[]): ParsedServerImport | null {
         primary: ordered[0],
         mirrors: ordered.slice(1),
         metadata,
+    };
+}
+
+function parseMirrorNodesPayload(entries: unknown[]): ParsedServerImport | null {
+    if (entries.length === 0) return null;
+
+    const primaries: string[] = [];
+    const mirrors: string[] = [];
+    const metadata: Record<string, ServerNodeMetadata> = {};
+    const seen = new Map<string, ServerCatalogRole>();
+
+    for (const entry of entries) {
+        if (!entry || typeof entry !== "object") return null;
+        const item = entry as {
+            url?: unknown;
+            type?: unknown;
+            role?: unknown;
+            name?: unknown;
+            online?: unknown;
+            ready?: unknown;
+        };
+        if (item.online === false || item.ready === false) continue;
+
+        const address = typeof item.url === "string" ? normalizeImportServerUrl(item.url) : null;
+        if (!address) return null;
+
+        const rawRole = item.type ?? item.role;
+        const role: ServerCatalogRole = rawRole === "primary" ? "primary" : "mirror";
+        const prevRole = seen.get(address);
+        if (prevRole !== undefined && !(prevRole === "mirror" && role === "primary")) {
+            continue;
+        }
+
+        const nodeMeta: ServerNodeMetadata = {
+            role,
+            audited: true,
+        };
+        if (typeof item.name === "string") {
+            const trimmedName = item.name.trim();
+            if (trimmedName && trimmedName !== "主站") {
+                nodeMeta.providerName = trimmedName.slice(0, 80);
+            }
+        }
+
+        if (prevRole === "mirror" && role === "primary") {
+            const mirrorIdx = mirrors.indexOf(address);
+            if (mirrorIdx !== -1) mirrors.splice(mirrorIdx, 1);
+            primaries.push(address);
+        } else if (role === "primary") {
+            primaries.push(address);
+        } else {
+            mirrors.push(address);
+        }
+        seen.set(address, role);
+        metadata[address] = nodeMeta;
+    }
+
+    const ordered = [...primaries, ...mirrors];
+    if (ordered.length === 0) return null;
+
+    return {
+        primary: ordered[0],
+        mirrors: ordered.slice(1),
+        metadata,
+    };
+}
+
+export function mergeServerNodeMetadata(
+    existing?: ServerNodeMetadata,
+    incoming?: ServerNodeMetadata
+): ServerNodeMetadata | undefined {
+    if (!existing && !incoming) return undefined;
+    if (!existing) return { ...incoming };
+    if (!incoming) return { ...existing };
+
+    const merged: ServerNodeMetadata = {};
+    const role: ServerCatalogRole | undefined =
+        existing.role === "primary" || incoming.role === "primary"
+            ? "primary"
+            : (incoming.role ?? existing.role);
+    if (role) merged.role = role;
+    if (existing.audited || incoming.audited) merged.audited = true;
+
+    const region = incoming.region || existing.region;
+    if (region) merged.region = region;
+
+    const mode = incoming.mode || existing.mode;
+    if (mode) merged.mode = mode;
+
+    const upstreamUrl = incoming.upstreamUrl || existing.upstreamUrl;
+    if (upstreamUrl) merged.upstreamUrl = upstreamUrl;
+
+    const providerName = existing.providerName || incoming.providerName;
+    if (providerName) merged.providerName = providerName;
+
+    const providerUrl = existing.providerUrl || incoming.providerUrl;
+    if (providerUrl) merged.providerUrl = providerUrl;
+
+    const referenceLatency = incoming.referenceLatency ?? existing.referenceLatency;
+    if (referenceLatency) merged.referenceLatency = referenceLatency;
+
+    return merged;
+}
+
+export function compareServerNodes(
+    a: { address: string; meta?: ServerNodeMetadata },
+    b: { address: string; meta?: ServerNodeMetadata }
+): number {
+    const aPrimary = a.meta?.role === "primary";
+    const bPrimary = b.meta?.role === "primary";
+    if (aPrimary !== bPrimary) return aPrimary ? -1 : 1;
+
+    const aAudited = Boolean(a.meta?.audited);
+    const bAudited = Boolean(b.meta?.audited);
+    if (aAudited !== bAudited) return aAudited ? -1 : 1;
+
+    return a.address.localeCompare(b.address);
+}
+
+export function mergeParsedServerImports(
+    imports: ParsedServerImport[]
+): { result: ParsedServerImport; duplicatesMerged: number } | null {
+    const mergedMetadata: Record<string, ServerNodeMetadata> = {};
+    const orderedUnique: string[] = [];
+    const seen = new Set<string>();
+    let duplicatesMerged = 0;
+
+    for (const item of imports) {
+        const addresses = [item.primary, ...item.mirrors].map(normalizeImportServerUrl).filter((v): v is string => Boolean(v));
+        for (const address of addresses) {
+            const incomingMeta =
+                item.metadata?.[address] ?? {
+                    role: address === normalizeImportServerUrl(item.primary) ? "primary" : "mirror",
+                };
+            if (seen.has(address)) {
+                duplicatesMerged += 1;
+                mergedMetadata[address] = mergeServerNodeMetadata(mergedMetadata[address], incomingMeta) ?? incomingMeta;
+            } else {
+                seen.add(address);
+                orderedUnique.push(address);
+                mergedMetadata[address] = mergeServerNodeMetadata(undefined, incomingMeta) ?? incomingMeta;
+            }
+        }
+    }
+
+    if (orderedUnique.length === 0) return null;
+
+    const sorted = [...orderedUnique].sort((a, b) =>
+        compareServerNodes({ address: a, meta: mergedMetadata[a] }, { address: b, meta: mergedMetadata[b] })
+    );
+
+    return {
+        result: {
+            primary: sorted[0],
+            mirrors: sorted.slice(1),
+            metadata: mergedMetadata,
+        },
+        duplicatesMerged,
     };
 }
 
@@ -211,12 +383,21 @@ export function parseServerImportText(raw: string): ParsedServerImport | null {
                 if (!mirrors) return null;
                 return buildResult([obj.primary, ...mirrors]);
             }
+            if (Array.isArray(obj.mirrors)) {
+                return parseMirrorNodesPayload(obj.mirrors);
+            }
             const nodes = Array.isArray(obj.nodes)
                 ? obj.nodes
                 : obj.data && typeof obj.data === "object" && Array.isArray(obj.data.nodes)
                   ? obj.data.nodes
                   : null;
             if (nodes) {
+                const usesMirrorNodeFormat = nodes.some(
+                    (node) => node && typeof node === "object" && typeof (node as { url?: unknown }).url === "string"
+                );
+                if (usesMirrorNodeFormat) {
+                    return parseMirrorNodesPayload(nodes);
+                }
                 return buildResult(
                     nodes.map((node) =>
                         node && typeof node === "object" ? (node as { address?: unknown }).address : null

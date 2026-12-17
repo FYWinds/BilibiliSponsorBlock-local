@@ -1,7 +1,7 @@
 {
     "name": "__MSG_fullName__",
     "short_name": "__MSG_shortName__",
-    "version": "0.25.0.2",
+    "version": "0.25.2",
     "default_locale": "en",
     "description": "__MSG_Description__",
     "icons": {
@@ -9,9 +9,7 @@
         "32": "icons/IconSponsorBlocker32px.png",
         "64": "icons/IconSponsorBlocker64px.png",
         "128": "icons/IconSponsorBlocker128px.png",
-        "256": "icons/IconSponsorBlocker256px.png",
-        "512": "icons/IconSponsorBlocker512px.png",
-        "1024": "icons/IconSponsorBlocker1024px.png"
+        "256": "icons/IconSponsorBlocker256px.png"
     },
     "options_ui": {
         "page": "options/options.html",
