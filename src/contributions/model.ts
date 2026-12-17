@@ -59,7 +59,8 @@ export interface ContributionStats {
     today: string;
     timezone: string;
     generatedAt: string;
-    collectionStartedAt: string;
+    /** The Go server leaves this out and marks the days before collection began in `impact` instead. */
+    collectionStartedAt?: string;
     detailStart: string;
     submissionBasis: string;
     submissions: { date: string; count: number }[];
@@ -115,8 +116,11 @@ export function firstFullCollectionDate(startedAt: string): string {
         : new Date(Date.parse(date) + 86400000).toISOString().slice(0,10);
 }
 export function contributionTrendPoints(data: ContributionStats, range: number): Impact[] {
-    const start = data.fullCollectionStart ?? firstFullCollectionDate(data.collectionStartedAt);
-    return data.impact.filter(point => point.date >= start).slice(-range);
+    const start = data.fullCollectionStart
+        ?? (data.collectionStartedAt === undefined ? undefined : firstFullCollectionDate(data.collectionStartedAt));
+    if (start !== undefined) return data.impact.filter(point => point.date >= start).slice(-range);
+    const first = data.impact.findIndex(point => point.status !== "unavailable");
+    return first < 0 ? [] : data.impact.slice(first).slice(-range);
 }
 
 export function intensity(count: number): number {
@@ -158,8 +162,8 @@ export function isContributionStats(value: unknown, user: string, year: number):
         !date(value.detailStart) ||
         typeof value.generatedAt !== "string" ||
         !Number.isFinite(Date.parse(value.generatedAt)) ||
-        typeof value.collectionStartedAt !== "string" ||
-        !Number.isFinite(Date.parse(value.collectionStartedAt)) ||
+        (value.collectionStartedAt !== undefined && (typeof value.collectionStartedAt !== "string" ||
+            !Number.isFinite(Date.parse(value.collectionStartedAt)))) ||
         value.submissionBasis !== "existing_segments"
     )
         return false;

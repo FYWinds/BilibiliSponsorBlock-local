@@ -9,6 +9,11 @@ test("accepts community rankings and an empty day", () => {
     expect(isCommunityStats(response())).toBe(true);
     expect(isCommunityStats({...response(),topSaved:[],topSubmissions:[],topSegments:[],totals:{skips:0,savedMs:0,contributors:0}})).toBe(true);
 });
+test("a missing collection start is accepted, a malformed one is not", () => {
+    const { collectionStartedAt, ...withoutStart } = response();
+    expect(isCommunityStats(withoutStart)).toBe(true);
+    expect(isCommunityStats({ ...withoutStart, collectionStartedAt: collectionStartedAt.slice(0, 10) })).toBe(false);
+});
 test.each([{today:"2026-02-30"},{timezone:"UTC"},{totals:{skips:-1,savedMs:0,contributors:0}},
     {topSaved:[{publicUserID:"private-id",userName:"用户",skips:1,savedMs:1}]},
     {topSubmissions:[{publicUserID:"a".repeat(64),userName:"用户",submissions:1,videos:NaN}]},

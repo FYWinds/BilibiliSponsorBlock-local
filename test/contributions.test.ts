@@ -107,6 +107,18 @@ test("trend starts on the first full collection day without padding unavailable 
     const data = response();data.collectionStartedAt="2026-10-28T12:00:00Z";
     expect(contributionTrendPoints(data,90).map(point=>point.date)).toEqual(["2026-10-29","2026-10-30"]);
 });
+test("accepts a response without a collection start and begins the trend at the first collected day", () => {
+    const data = response();
+    delete data.collectionStartedAt;
+    data.impact.slice(0, 80).forEach(point => Object.assign(point, { skips: null, savedMs: null, status: "unavailable" }));
+    expect(isContributionStats(data, "a".repeat(64), 2026)).toBe(true);
+    expect(contributionTrendPoints(data, 90).map(point => point.date)).toEqual(data.impact.slice(80).map(point => point.date));
+    expect(contributionTrendPoints(data, 7)).toHaveLength(7);
+
+    data.impact.forEach(point => Object.assign(point, { skips: null, savedMs: null, status: "unavailable" }));
+    expect(contributionTrendPoints(data, 90)).toEqual([]);
+    expect(isContributionStats({ ...data, collectionStartedAt: "not a date" }, "a".repeat(64), 2026)).toBe(false);
+});
 test("validates optional lifetime and recent-feedback extensions", () => {
     const data={...response(),lifetime:{submissions:3,skipSegments:2,usedSegments:1,skips:5,savedMs:30000,positiveSegments:1},fullCollectionStart:"2026-10-29",recentSubmissions:[],historicalTopSegments:{bySkips:[],bySavedMs:[]}};
     expect(isContributionStats(data,"a".repeat(64),2026)).toBe(true);
